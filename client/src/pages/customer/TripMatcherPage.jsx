@@ -2,7 +2,6 @@ import React, { useState } from 'react';
 import { Sparkles, Send, MapPin } from 'lucide-react';
 import bgTripMatcher from '../../assets/branding/bg-trip-matcher.png';
 
-
 const EXAMPLE_PROMPTS = [
   'Beach vacation for 5 days',
   'Family trip to Japan in December',
@@ -12,15 +11,48 @@ const EXAMPLE_PROMPTS = [
   'City tour in Europe',
 ];
 
-
 export default function TripMatcherPage() {
   const [prompt, setPrompt] = useState('');
   const [submitted, setSubmitted] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [matches, setMatches] = useState([]);
+  const [error, setError] = useState(null);
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault();
     if (!prompt.trim()) return;
+
     setSubmitted(true);
+    setLoading(true);
+    setError(null);
+
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/match`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ prompt }),
+      });
+
+      const data = await response.json();
+
+      // 🆕 NEW — was missing entirely before. Without this check, a real
+      // server error (e.g. all Gemini API keys hit their daily quota) has
+      // no "matches" field in its response body, so `data.matches || []`
+      // silently became an empty array — showing "No matches found, try
+      // describing your trip differently" instead of the actual error.
+      // That disguises a real failure as a normal empty result.
+      if (!response.ok) {
+        throw new Error(data.error || 'Server error');
+      }
+
+      setMatches(data.matches || []);
+
+    } catch (err) {
+      console.error('TripMatcher fetch error:', err);
+      setError('Something went wrong finding matches — try again in a bit.');
+    } finally {
+      setLoading(false);
+    }
   };
 
   return (
@@ -76,20 +108,37 @@ export default function TripMatcherPage() {
         </section>
 
         {submitted && (
-          <section className="max-w-2xl mx-auto px-4 pb-20">
-            <div className="bg-white border border-cyan-pale rounded-2xl p-8 text-center shadow-soft">
-              <MapPin className="w-8 h-8 text-sky-primary mx-auto mb-3" />
+          <section className="max-w-2xl mx-auto px-4 pb-20 space-y-4">
 
-              <h2 className="text-lg font-bold text-navy-main mb-2">AI matching coming soon</h2>
+            {loading && (
+              <div className="bg-white border border-cyan-pale rounded-2xl p-8 text-center shadow-soft">
+                <p className="text-ink-secondary text-sm">Finding your matches...</p>
+              </div>
+            )}
 
-              <p className="text-ink-secondary text-sm">
-                You searched: <span className="text-navy-main font-medium">"{prompt}"</span>
-              </p>
+            {!loading && error && (
+              <div className="bg-white border border-cyan-pale rounded-2xl p-8 text-center shadow-soft">
+                <p className="text-ink-secondary text-sm">{error}</p>
+              </div>
+            )}
 
-              <p className="text-ink-muted text-xs mt-3">
-                The matching engine isn't wired up yet — this page is the interface only for now.
-              </p>
-            </div>
+            {!loading && !error && matches.length === 0 && (
+              <div className="bg-white border border-cyan-pale rounded-2xl p-8 text-center shadow-soft">
+                <MapPin className="w-8 h-8 text-sky-primary mx-auto mb-3" />
+                <h2 className="text-lg font-bold text-navy-main mb-2">No matches found</h2>
+                <p className="text-ink-secondary text-sm">
+                  Try describing your trip a little differently.
+                </p>
+              </div>
+            )}
+
+            {!loading && !error && matches.map((match, idx) => (
+              <div key={idx} className="bg-white border border-cyan-pale rounded-2xl p-6 shadow-soft text-left">
+                <h3 className="font-bold text-navy-main mb-1">{match.name}</h3>
+                <p className="text-ink-secondary text-sm">{match.reason}</p>
+              </div>
+            ))}
+
           </section>
         )}
 

@@ -30,24 +30,52 @@ export default function SkyBotPage() {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, typing]);
 
-  const sendMessage = (text) => {
+  const sendMessage = async (text) => {
     if (!text.trim()) return;
 
     setMessages((prev) => [...prev, { from: 'user', text }]);
     setInput('');
     setTyping(true);
 
-    // >>> TEAMMATES: this is the exact spot to replace with a real
-    // >>> Gemini API call. Send `text` (and ideally the running
-    // >>> `messages` history for context), await the model's reply,
-    // >>> then push { from: 'bot', text: <reply> } the same way this does.
-    setTimeout(() => {
+    try {
+      const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}/chat`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ message: text }),
+      });
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.error || 'Server error');
+      }
+
+      // 🆕 NEW — this whole if-block is new. Gemini could occasionally return
+      // a "successful" (200 OK) response with an empty "reply" string —
+      // especially on short/ambiguous input like "hello" or a bare quick-topic
+      // label. That slipped past the response.ok check above and rendered as
+      // a silent blank chat bubble. This routes it into the same catch block
+      // below instead, so it shows the fallback error message.
+      // (Also fixed on the server side in geminiService.js — see that file's
+      // comments for the thinkingConfig/SDK changes that were the real root cause.)
+      if (!data.reply || !data.reply.trim()) {
+        throw new Error('Empty reply received from AI');
+      }
+
       setTyping(false);
       setMessages((prev) => [
         ...prev,
-        { from: 'bot', text: "I'm not connected to real AI yet — my teammates are still wiring that part up. For now, try browsing Explore or Find My Trip!" },
+        { from: 'bot', text: data.reply, needsHuman: data.needsHuman },
       ]);
-    }, 1000);
+
+    } catch (err) {
+      console.error('SkyBot fetch error:', err);
+      setTyping(false);
+      setMessages((prev) => [
+        ...prev,
+        { from: 'bot', text: "Something went wrong reaching the AI — try again in a bit." },
+      ]);
+    }
   };
 
   return (

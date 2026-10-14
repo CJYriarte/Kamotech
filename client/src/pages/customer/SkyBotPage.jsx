@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { Bot, Send, MapPin, FileText, Shield, CreditCard, Compass, ArrowLeft } from 'lucide-react';
+import { apiRequest } from '../../services/apiClient';
 
 
 const QUICK_TOPICS = [
@@ -30,24 +31,27 @@ export default function SkyBotPage() {
     scrollRef.current?.scrollTo({ top: scrollRef.current.scrollHeight, behavior: 'smooth' });
   }, [messages, typing]);
 
-  const sendMessage = (text) => {
-    if (!text.trim()) return;
+  const sendMessage = async (text) => {
+    if (!text.trim() || typing) return;
 
     setMessages((prev) => [...prev, { from: 'user', text }]);
     setInput('');
     setTyping(true);
 
-    // >>> TEAMMATES: this is the exact spot to replace with a real
-    // >>> Gemini API call. Send `text` (and ideally the running
-    // >>> `messages` history for context), await the model's reply,
-    // >>> then push { from: 'bot', text: <reply> } the same way this does.
-    setTimeout(() => {
-      setTyping(false);
+    try {
+      const { reply } = await apiRequest('/chat', {
+        method: 'POST',
+        body: JSON.stringify({ message: text }),
+      });
+      setMessages((prev) => [...prev, { from: 'bot', text: reply }]);
+    } catch (err) {
       setMessages((prev) => [
         ...prev,
-        { from: 'bot', text: "I'm not connected to real AI yet — my teammates are still wiring that part up. For now, try browsing Explore or Find My Trip!" },
+        { from: 'bot', text: "Sorry, I'm having trouble connecting right now — please try again in a moment." },
       ]);
-    }, 1000);
+    } finally {
+      setTyping(false);
+    }
   };
 
   return (
@@ -140,11 +144,13 @@ export default function SkyBotPage() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               placeholder="Type a message…"
-              className="w-full pl-4 pr-12 py-3 rounded-full bg-cloud-50 border border-cyan-pale text-navy-main placeholder-ink-muted focus:outline-none focus:ring-2 focus:ring-sky-primary text-sm"
+              disabled={typing}
+              className="w-full pl-4 pr-12 py-3 rounded-full bg-cloud-50 border border-cyan-pale text-navy-main placeholder-ink-muted focus:outline-none focus:ring-2 focus:ring-sky-primary text-sm disabled:opacity-60"
             />
             <button
               type="submit"
-              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 rounded-full bg-sky-primary hover:bg-sky-deep text-white transition-colors"
+              disabled={typing}
+              className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 rounded-full bg-sky-primary hover:bg-sky-deep text-white transition-colors disabled:opacity-60"
             >
               <Send className="w-4 h-4" />
             </button>

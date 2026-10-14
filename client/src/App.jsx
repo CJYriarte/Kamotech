@@ -20,6 +20,7 @@ import LoginPage from './pages/auth/LoginPage';
 import StaffLoginPage from './pages/auth/StaffLoginPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage';
+import ProfileSettingsPage from './pages/common/ProfileSettingsPage';
 
 const STAFF_ROLES = ['junior_csr', 'senior_csr', 'tour_coordinator', 'tour_guide', 'admin'];
 
@@ -64,6 +65,8 @@ export default function App() {
 
             <Route element={<ProtectedRoute />}>
               <Route path="/dashboard" element={<CustomerDashboard />} />
+              
+              <Route path="/profile" element={<ProfileSettingsPage />} />
             </Route>
           </Route>
 
@@ -76,6 +79,8 @@ export default function App() {
               <Route path="/admin/follow-ups" element={<AdminFollowUpsPage />} />
               <Route path="/admin/my-tours" element={<MyToursPage />} />
               <Route path="/admin/staff" element={<ManageStaffPage />} />
+              <Route path="/admin/staff" element={<ManageStaffPage />} />
+              <Route path="/admin/profile" element={<ProfileSettingsPage />} />
             </Route>
           </Route>
         </Routes>

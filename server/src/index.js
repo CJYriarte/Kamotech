@@ -9,9 +9,10 @@ import helmet from 'helmet';
 import { verifyJwt, requireRole } from './middleware/authMiddleware.js';
 import authRoutes from './routes/authRoutes.js';
 import staffRoutes from './routes/staffRoutes.js';
-import chatRoutes from './routes/chatRoutes.js';
+import chatRoutes from './routes/ChatRoutes.js';
 import matchRoutes from './routes/matchRoutes.js';
 import polishRoutes from './routes/polishRoutes.js';
+
 
 const app = express();
 const PORT = process.env.PORT || 5000;

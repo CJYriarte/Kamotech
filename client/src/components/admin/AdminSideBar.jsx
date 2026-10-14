@@ -25,7 +25,8 @@ export default function AdminSidebar() {
     { label: 'Inquiries (Gemini)', path: '/admin/inquiries', icon: '💬' },
     { label: 'Follow-Ups', path: '/admin/follow-ups', icon: '📌' },
     { label: 'My Tours', path: '/admin/my-tours', icon: '🧭' },
-    { label: 'Manage Staff', path: '/admin/staff', icon: '👥' },
+    { label: 'Manage Staff', path: '/admin/staff', icon: '👥' },    
+    { label: 'My Profile', path: '/admin/profile', icon: '⚙️' },
   ];
 
   return (

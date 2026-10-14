@@ -2,9 +2,12 @@ import React from 'react';
 
 import { Link, useNavigate } from 'react-router-dom';
 
-import { Sparkles, User, LogOut } from 'lucide-react';
+import { Sparkles, User, LogOut, Settings } from 'lucide-react';  
+
 import { useAuth } from '../../context/AuthContext';
+
 import logo from '../../assets/branding/logo.png';
+
 import NotificationBell from './NotificationBell';
 
 
@@ -48,10 +51,12 @@ export default function Navbar() {
           <div className="flex items-center gap-4">
 
              {user ? (
-              <div className="flex items-center gap-3">
+               <div className="flex items-center gap-3">
                 <NotificationBell />
+                <Link to="/profile" className="p-1.5 text-ink-muted hover:text-sky-primary transition-colors" title="Profile Settings">
+                  <Settings className="w-5 h-5" />
+                </Link>
                 <Link
-
                   to={profile?.role === 'customer' ? '/dashboard' : '/admin/dashboard'}
 
                   className="flex items-center gap-2 text-sm bg-cloud-100 hover:bg-cloud-200 px-3 py-1.5 rounded-lg border border-cyan-pale text-navy-main transition-all"

@@ -1,7 +1,8 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { supabase } from '../../services/supabaseClient';
+import { apiRequest } from '../../services/apiClient';
 import { useAuth } from '../../context/AuthContext';
-import { Sparkles } from 'lucide-react';
+import { Sparkles, ImagePlus } from 'lucide-react';
 
 
 const CATEGORIES = ['domestic', 'international', 'cruise', 'educational'];
@@ -13,6 +14,8 @@ const EMPTY_FORM = {
   total_slots: '', slots_remaining: '',
   inclusions: '', exclusions: '', is_active: true,
 };
+
+const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8MB, matches the server's json limit headroom
 
 
 export default function AdminPackagesPage() {
@@ -26,8 +29,11 @@ export default function AdminPackagesPage() {
   const [editingId, setEditingId] = useState(null);
   const [form, setForm] = useState(EMPTY_FORM);
   const [saving, setSaving] = useState(false);
+
   const [aiPolishing, setAiPolishing] = useState(false);
-  const [aiNotice, setAiNotice] = useState(false);
+  const [extracting, setExtracting] = useState(false);
+  const [extractNote, setExtractNote] = useState('');
+  const fileInputRef = useRef(null);
 
   const fetchPackages = async () => {
     setLoading(true);
@@ -46,7 +52,7 @@ export default function AdminPackagesPage() {
   const openCreateModal = () => {
     setEditingId(null);
     setForm(EMPTY_FORM);
-    setAiNotice(false);
+    setExtractNote('');
     setShowModal(true);
   };
 
@@ -67,7 +73,7 @@ export default function AdminPackagesPage() {
       exclusions: (pkg.exclusions || []).join('\n'),
       is_active: pkg.is_active,
     });
-    setAiNotice(false);
+    setExtractNote('');
     setShowModal(true);
   };
 
@@ -76,19 +82,88 @@ export default function AdminPackagesPage() {
     setForm({ ...form, [name]: type === 'checkbox' ? checked : value });
   };
 
-  const handleAiPolish = () => {
+  // Real AI Polish — sends the rough draft to Gemini, gets back a
+  // website-ready description plus a suggested itinerary.
+  const handleAiPolish = async () => {
     if (!form.description.trim()) {
       setError('Type a rough description first, then click AI Polish.');
       return;
     }
     setError('');
     setAiPolishing(true);
-    setAiNotice(false);
 
-    setTimeout(() => {
+    try {
+      const result = await apiRequest('/ai/polish', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: form.title,
+          destination: form.destination,
+          category: form.category,
+          duration_days: form.duration_days,
+          description: form.description,
+        }),
+      });
+
+      setForm((prev) => ({
+        ...prev,
+        description: result.polished_description || prev.description,
+        itinerary: Array.isArray(result.suggested_itinerary) && result.suggested_itinerary.length > 0
+          ? result.suggested_itinerary.join('\n')
+          : prev.itinerary,
+      }));
+    } catch (err) {
+      setError(err.message || 'AI Polish failed. You can still edit the description manually.');
+    } finally {
       setAiPolishing(false);
-      setAiNotice(true);
-    }, 1200);
+    }
+  };
+
+  // "Fill from Image" — admin uploads a flyer/photo, Gemini reads whatever
+  // it can confidently make out, and we fill in only the fields it returned.
+  // Fields it couldn't read stay untouched (never overwritten with a guess).
+  const handleImagePick = () => fileInputRef.current?.click();
+
+  const handleImageChange = async (e) => {
+    const file = e.target.files?.[0];
+    e.target.value = ''; // allow picking the same file again later
+    if (!file) return;
+
+    if (file.size > MAX_IMAGE_BYTES) {
+      setError('Image is too large (max 8MB).');
+      return;
+    }
+
+    setError('');
+    setExtractNote('');
+    setExtracting(true);
+
+    try {
+      const imageBase64 = await fileToBase64(file);
+      const extracted = await apiRequest('/ai/polish/extract-from-image', {
+        method: 'POST',
+        body: JSON.stringify({ imageBase64, mimeType: file.type }),
+      });
+
+      setForm((prev) => ({
+        ...prev,
+        title: extracted.title ?? prev.title,
+        destination: extracted.destination ?? prev.destination,
+        category: CATEGORIES.includes(extracted.category) ? extracted.category : prev.category,
+        price_per_pax: extracted.price_per_pax ?? prev.price_per_pax,
+        duration_days: extracted.duration_days ?? prev.duration_days,
+        description: extracted.description ?? prev.description,
+        best_travel_months: extracted.best_travel_months ?? prev.best_travel_months,
+        itinerary: Array.isArray(extracted.itinerary) && extracted.itinerary.length > 0
+          ? extracted.itinerary.join('\n')
+          : prev.itinerary,
+      }));
+
+      if (extracted.notes) setExtractNote(extracted.notes);
+    } catch (err) {
+      setError(err.message || 'Could not read that image. Try a clearer photo, or fill the form manually.');
+    } finally {
+      setExtracting(false);
+    }
   };
 
   const buildPayload = (status) => ({
@@ -218,28 +293,53 @@ export default function AdminPackagesPage() {
       {showModal && (
         <div className="fixed inset-0 bg-navy-main/40 flex items-center justify-center p-4 z-50">
           <div className="bg-white rounded-xl w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-softLg">
-            <h2 className="text-lg font-bold text-navy-main">{editingId ? 'Edit Package' : 'New Package'}</h2>
+
+            <div className="flex items-center justify-between">
+              <h2 className="text-lg font-bold text-navy-main">{editingId ? 'Edit Package' : 'New Package'}</h2>
+              <button
+                type="button"
+                onClick={handleImagePick}
+                disabled={extracting}
+                className="flex items-center gap-1.5 text-xs font-semibold text-violet-600 border border-violet-200 bg-violet-50 hover:bg-violet-100 rounded-lg px-3 py-1.5 disabled:opacity-50"
+              >
+                <ImagePlus className="w-3.5 h-3.5" />
+                {extracting ? 'Reading image…' : 'Fill from Image'}
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="image/*"
+                onChange={handleImageChange}
+                className="hidden"
+              />
+            </div>
+
+            {extractNote && (
+              <p className="text-xs text-violet-600 bg-violet-50 border border-violet-200 rounded-lg px-3 py-2">
+                ✨ {extractNote}
+              </p>
+            )}
 
             <div className="space-y-3">
               <input name="title" required placeholder="Package Name" value={form.title} onChange={handleChange}
-                className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary" />
+                className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
               <input name="destination" required placeholder="Destination" value={form.destination} onChange={handleChange}
-                className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary" />
+                className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
 
               <select name="category" value={form.category} onChange={handleChange}
-                className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm capitalize focus:outline-none focus:ring-2 focus:ring-sky-primary">
+                className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm capitalize">
                 {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
               </select>
 
               <div className="grid grid-cols-2 gap-3">
                 <input name="price_per_pax" type="number" min="0" step="0.01" required placeholder="Price per pax"
-                  value={form.price_per_pax} onChange={handleChange} className="px-3 py-2 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary" />
+                  value={form.price_per_pax} onChange={handleChange} className="px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
                 <input name="duration_days" type="number" min="1" required placeholder="Duration (days)"
-                  value={form.duration_days} onChange={handleChange} className="px-3 py-2 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary" />
+                  value={form.duration_days} onChange={handleChange} className="px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
               </div>
 
               <input name="best_travel_months" placeholder="Best Travel Months (e.g. December - February)"
-                value={form.best_travel_months} onChange={handleChange} className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary" />
+                value={form.best_travel_months} onChange={handleChange} className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
 
               <div>
                 <div className="flex items-center justify-between mb-1">
@@ -255,28 +355,23 @@ export default function AdminPackagesPage() {
                   </button>
                 </div>
                 <textarea name="description" placeholder="Description" value={form.description} onChange={handleChange}
-                  rows={3} className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary" />
-                {aiNotice && (
-                  <p className="text-xs text-violet-600 bg-violet-50 border border-violet-200 rounded-lg px-3 py-2 mt-2">
-                    ✨ AI writing assistant isn't connected yet — a teammate is wiring up the real Gemini integration. Once it's live, this button will auto-polish your draft into a website-ready description and suggest an itinerary below.
-                  </p>
-                )}
+                  rows={3} className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
               </div>
 
               <textarea name="itinerary" placeholder="Basic Itinerary (one line per day, e.g. 'Day 1: Arrival & hotel check-in')"
-                value={form.itinerary} onChange={handleChange} rows={3} className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary" />
+                value={form.itinerary} onChange={handleChange} rows={3} className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
 
               <div className="grid grid-cols-2 gap-3">
                 <input name="total_slots" type="number" min="0" placeholder="Total Slots"
-                  value={form.total_slots} onChange={handleChange} className="px-3 py-2 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary" />
+                  value={form.total_slots} onChange={handleChange} className="px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
                 <input name="slots_remaining" type="number" min="0" placeholder="Slots Remaining"
-                  value={form.slots_remaining} onChange={handleChange} className="px-3 py-2 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary" />
+                  value={form.slots_remaining} onChange={handleChange} className="px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
               </div>
 
               <textarea name="inclusions" placeholder="Inclusions (one per line)" value={form.inclusions} onChange={handleChange}
-                rows={3} className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary" />
+                rows={3} className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
               <textarea name="exclusions" placeholder="Exclusions (one per line)" value={form.exclusions} onChange={handleChange}
-                rows={3} className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary" />
+                rows={3} className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
 
               {editingId && (
                 <label className="flex items-center gap-2 text-sm text-ink-secondary">
@@ -306,4 +401,17 @@ export default function AdminPackagesPage() {
 
     </div>
   );
+}
+
+function fileToBase64(file) {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => {
+      // reader.result is "data:image/png;base64,AAAA..." — strip the prefix
+      const base64 = reader.result.split(',')[1];
+      resolve(base64);
+    };
+    reader.onerror = reject;
+    reader.readAsDataURL(file);
+  });
 }

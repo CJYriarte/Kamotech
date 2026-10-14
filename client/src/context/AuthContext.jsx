@@ -190,43 +190,34 @@ export const AuthProvider = ({ children }) => {
     };
 
 
-    // User SignOut
-
+        // User SignOut
     const signOut = async () => {
-
         const { error } = await supabase.auth.signOut();
-
         if (error) console.error('[AuthContext] Error during signout:', error.message);
-
         setUser(null);
-
         setProfile(null);
+    };
 
+    // Re-fetches the current user's profile — call this after editing
+    // profile info so the Navbar/Sidebar name updates immediately,
+    // instead of only refreshing on next login.
+    const refreshProfile = async () => {
+        if (user) await fetchProfile(user.id);
     };
 
 
     return (
-
         <AuthContext.Provider
-
             value={{
-
                 user,
-
                 profile,
-
                 loading,
-
                 signUp,
-
                 signIn,
-
                 signInWithGoogle,
-
                 signOut,
-
+                refreshProfile,
             }}
-
         >
 
             {!loading && children}

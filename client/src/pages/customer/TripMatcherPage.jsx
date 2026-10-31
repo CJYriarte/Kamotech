@@ -3,10 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { Sparkles, Send, MapPin } from 'lucide-react';
 import { apiRequest } from '../../services/apiClient';
 import { supabase } from '../../services/supabaseClient';
-import { useAuth } from '../../context/AuthContext';
 import PackageCard from '../../components/customer/PackageCard';
-import PackageDetailModal from '../../components/customer/PackageDetailModal';
-import BookingModal from '../../components/customer/BookingModal';
 import bgTripMatcher from '../../assets/branding/bg-trip-matcher.png';
 
 
@@ -25,10 +22,7 @@ export default function TripMatcherPage() {
   const [loading, setLoading] = useState(false);
   const [matches, setMatches] = useState(null);
   const [error, setError] = useState('');
-  const [activeModalPkg, setActiveModalPkg] = useState(null);
-  const [bookingPkg, setBookingPkg] = useState(null);
 
-  const { user } = useAuth();
   const navigate = useNavigate();
 
   const handleSubmit = async (e) => {
@@ -76,14 +70,7 @@ export default function TripMatcherPage() {
     }
   };
 
-  const handleBookClick = (pkg) => {
-    if (!user) {
-      navigate('/login');
-      return;
-    }
-    setActiveModalPkg(null);
-    setBookingPkg(pkg);
-  };
+  const openPackage = (pkg) => navigate(`/packages/${pkg.id}`);
 
   return (
     <div className="min-h-screen bg-cover bg-center relative" style={{ backgroundImage: `url(${bgTripMatcher})` }}>
@@ -162,7 +149,7 @@ export default function TripMatcherPage() {
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {matches.map((pkg) => (
                   <div key={pkg.id} className="space-y-2">
-                    <PackageCard pkg={pkg} onSelect={setActiveModalPkg} onToggleFavorite={() => {}} isFavorite={false} />
+                    <PackageCard pkg={pkg} onSelect={openPackage} onToggleFavorite={() => {}} isFavorite={false} />
                     {pkg._matchReason && (
                       <div className="bg-white/90 border border-cyan-pale rounded-lg px-3 py-2 text-xs text-ink-secondary shadow-soft">
                         <span className="text-sky-primary font-semibold">Why this fits:</span> {pkg._matchReason}
@@ -178,8 +165,6 @@ export default function TripMatcherPage() {
 
       </div>
 
-      <PackageDetailModal pkg={activeModalPkg} onClose={() => setActiveModalPkg(null)} onBook={handleBookClick} />
-      <BookingModal pkg={bookingPkg} onClose={() => setBookingPkg(null)} onSuccess={() => setBookingPkg(null)} />
     </div>
   );
 }

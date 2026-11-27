@@ -121,7 +121,7 @@ export default function EditBookingModal({ booking, onClose, onSaved }) {
           <button
             onClick={handleSave}
             disabled={saving}
-            className="px-6 py-2.5 rounded-lg bg-brand-red hover:bg-brand-redDeep text-white font-bold text-sm disabled:opacity-60"
+            className="px-6 py-2.5 rounded-lg bg-sky-primary hover:bg-sky-deep text-white font-bold text-sm disabled:opacity-60"
           >
             {saving ? 'Saving…' : 'Save changes'}
           </button>

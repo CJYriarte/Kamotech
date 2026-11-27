@@ -1,50 +1,65 @@
+// =====================================================================
+// matchRoutes.js
+// Find My Trip. POST /api/v1/match   Body: { "prompt": "..." }
+// =====================================================================
+
 import express from 'express';
 import { generateTripMatches } from '../services/geminiService.js';
 import { getAvailablePackages, forAi } from '../services/packageCatalog.js';
+import { isTextWithin } from '../utils/validators.js';
+import { MAX_AI_TEXT_LENGTH } from '../config/settings.js';
+import { sendAiError } from '../utils/aiErrors.js';
 
 const router = express.Router();
 
-// Public on purpose — anyone can use Find My Trip without logging in.
-router.post('/', async (req, res) => {
+router.post('/', async function (req, res) {
+  const prompt = req.body ? req.body.prompt : undefined;
+
+  if (!isTextWithin(prompt, MAX_AI_TEXT_LENGTH)) {
+    return res.status(400).json({
+      error: 'Prompt is required and must be at most ' + MAX_AI_TEXT_LENGTH + ' characters',
+    });
+  }
+
   try {
-    const { prompt } = req.body;
-
-    if (!prompt || !prompt.trim()) {
-      return res.status(400).json({ error: 'Prompt is required' });
-    }
-    if (prompt.length > 1000) {
-      return res.status(400).json({ error: 'Prompt is too long (max 1000 characters)' });
-    }
-
     const catalog = await getAvailablePackages();
+
     if (catalog.length === 0) {
       return res.status(200).json({ matches: [] });
     }
 
-    const result = await generateTripMatches(prompt, forAi(catalog));
+    const result = await generateTripMatches(prompt.trim(), forAi(catalog));
 
-    // Only keep matches that map to a REAL package (guards against the AI
-    // ever naming a trip that doesn't exist), and attach the real details.
-    const byName = new Map(catalog.map((p) => [p.name.trim().toLowerCase(), p]));
-    const matches = (result.matches || [])
-      .map((m) => {
-        const pkg = byName.get(String(m.name || '').trim().toLowerCase());
-        if (!pkg) return null;
-        return {
+    // Ang mga package lang na TOTOONG nasa database ang ibabalik
+    // (para hindi makapag-imbento ng biyahe ang AI).
+    const packageByName = new Map();
+
+    for (const pkg of catalog) {
+      packageByName.set(pkg.name.trim().toLowerCase(), pkg);
+    }
+
+    const aiMatches = Array.isArray(result.matches) ? result.matches : [];
+    const matches = [];
+
+    for (const aiMatch of aiMatches) {
+      const key = String(aiMatch && aiMatch.name ? aiMatch.name : '').trim().toLowerCase();
+      const pkg = packageByName.get(key);
+
+      if (pkg) {
+        matches.push({
           id: pkg.id,
           name: pkg.name,
-          reason: m.reason,
+          reason: aiMatch.reason,
           destination: pkg.destination,
           duration: pkg.duration,
           price: pkg.price,
-        };
-      })
-      .filter(Boolean);
+        });
+      }
+    }
 
-    res.status(200).json({ matches });
+    return res.status(200).json({ matches: matches });
   } catch (err) {
-    console.error('Match route error:', err);
-    res.status(500).json({ error: 'Failed to generate matches' });
+    return sendAiError(res, err, 'match');
   }
 });
 

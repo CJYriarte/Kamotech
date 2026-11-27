@@ -13,3 +13,6 @@ build/
 # Logs and system files
 *.log
 .DS_Store
+
+# Report ng verify script
+verify-report-*.txt

@@ -1,12 +1,15 @@
 import React from 'react';
 import { Heart, MapPin } from 'lucide-react';
 import { getImages } from '../../utils/packageHelpers';
+import { useCurrency } from '../../context/CurrencyContext';
 
 
 
 // Klook-style card: big rounded photo, small meta line, 2-line title, bold "From" price.
 // The card fills the width of whatever holds it, so rows and grids both work.
 export default function PackageCard({ pkg, onSelect, onToggleFavorite, isFavorite }) {
+
+  const { money } = useCurrency();
 
   const cover = getImages(pkg)[0];
 
@@ -81,7 +84,7 @@ export default function PackageCard({ pkg, onSelect, onToggleFavorite, isFavorit
 
         <p className="mt-2">
           <span className="text-xs text-ink-muted">From </span>
-          <span className="text-base font-bold text-ink-primary">₱{Number(pkg.price_per_pax).toLocaleString()}</span>
+          <span className="text-base font-bold text-ink-primary">{money(pkg.price_per_pax)}</span>
           <span className="text-xs text-ink-muted"> / pax</span>
         </p>
 

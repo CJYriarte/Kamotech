@@ -4,6 +4,7 @@ import { Sparkles, User, LogOut, Settings, Search } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import logo from '../../assets/branding/logo.png';
 import NotificationBell from './NotificationBell';
+import CurrencySwitcher from './CurrencySwitcher';
 
 
 
@@ -95,6 +96,8 @@ export default function Navbar() {
 
           <div className="flex items-center gap-4 text-xs font-medium text-ink-primary shrink-0">
 
+            <CurrencySwitcher />
+
             {user ? (
               <div className="flex items-center gap-3">
 
@@ -125,7 +128,7 @@ export default function Navbar() {
 
                 <button
                   onClick={() => navigate('/login')}
-                  className="px-4 py-1.5 rounded-full bg-brand-red hover:bg-brand-redDeep text-white font-semibold transition-colors"
+                  className="px-4 py-1.5 rounded-full bg-sky-primary hover:bg-sky-deep text-white font-semibold transition-colors"
                 >
                   Log in
                 </button>

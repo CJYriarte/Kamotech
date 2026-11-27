@@ -1,4 +1,5 @@
 import { supabase } from '../services/supabaseClient';
+import { PROMOTIONS_ENABLED } from './features';
 
 
 
@@ -82,6 +83,8 @@ export function promoBadge(promo) {
 
 // Active promotions that apply to one package (today is inside the promo dates)
 export async function fetchPackagePromotions(packageId) {
+  if (!PROMOTIONS_ENABLED) return [];
+
   const { data } = await supabase
     .from('promotion_packages')
     .select('promotions(id, name, discount_type, discount_value, start_date, end_date, is_active)')

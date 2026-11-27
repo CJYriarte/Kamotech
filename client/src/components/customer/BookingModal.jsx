@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { X, Minus, Plus } from 'lucide-react';
 import { supabase } from '../../services/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
+import { useCurrency } from '../../context/CurrencyContext';
 import TravelerForm, { normalizeTravelers, travelersComplete } from './TravelerForm';
 import {
   formatPeso,
@@ -27,6 +28,7 @@ export default function BookingModal({
   onClose,
   onSuccess,
 }) {
+  const { money, currency, isConverted } = useCurrency();
   const { profile } = useAuth();
 
   const [step, setStep] = useState(1);
@@ -350,25 +352,31 @@ export default function BookingModal({
                 </div>
 
                 <div className="flex justify-between text-ink-secondary">
-                  <span>{formatPeso(pkg.price_per_pax)} × {pax}</span>
-                  <span>{formatPeso(subtotal)}</span>
+                  <span>{money(pkg.price_per_pax)} × {pax}</span>
+                  <span>{money(subtotal)}</span>
                 </div>
 
                 {discount > 0 && (
                   <div className="flex justify-between text-emerald-700">
                     <span>Promotion discount</span>
-                    <span>− {formatPeso(discount)}</span>
+                    <span>− {money(discount)}</span>
                   </div>
                 )}
 
                 <div className="flex justify-between pt-2 border-t border-cyan-pale">
                   <span className="font-bold text-navy-main">Total</span>
-                  <span className="text-xl font-black text-navy-main">{formatPeso(total)}</span>
+                  <span className="text-xl font-black text-navy-main">{money(total)}</span>
                 </div>
+
+                {isConverted && (
+                  <p className="text-xs text-ink-muted bg-cloud-50 border border-cyan-pale rounded-lg px-3 py-2">
+                    Shown in {currency} for your reference. You will pay <strong>{formatPeso(total)}</strong> in Philippine pesos.
+                  </p>
+                )}
 
                 {Number(installments) > 1 && (
                   <p className="text-xs text-ink-muted">
-                    About {formatPeso(total / Number(installments))} per installment.
+                    About {money(total / Number(installments))} per installment.
                   </p>
                 )}
 
@@ -398,14 +406,14 @@ export default function BookingModal({
             </button>
           ) : (
             <span className="text-sm text-ink-secondary">
-              Total so far: <strong className="text-navy-main">{formatPeso(subtotal)}</strong>
+              Total so far: <strong className="text-navy-main">{money(subtotal)}</strong>
             </span>
           )}
 
           {step === 1 ? (
             <button
               onClick={goNext}
-              className="px-6 py-2.5 rounded-lg bg-brand-red hover:bg-brand-redDeep text-white font-bold text-sm"
+              className="px-6 py-2.5 rounded-lg bg-sky-primary hover:bg-sky-deep text-white font-bold text-sm"
             >
               Continue
             </button>
@@ -413,7 +421,7 @@ export default function BookingModal({
             <button
               onClick={handleConfirm}
               disabled={loading}
-              className="px-6 py-2.5 rounded-lg bg-brand-red hover:bg-brand-redDeep text-white font-bold text-sm disabled:opacity-60"
+              className="px-6 py-2.5 rounded-lg bg-sky-primary hover:bg-sky-deep text-white font-bold text-sm disabled:opacity-60"
             >
               {loading ? 'Booking…' : 'Confirm Booking'}
             </button>

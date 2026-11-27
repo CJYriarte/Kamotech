@@ -11,7 +11,7 @@ import { GoogleGenAI } from '@google/genai';
 //   npm install @google/genai
 // ============================================================
 
-// ─────────────────────────────────────────────────────────────
+// ────────────────────────────────────────────────────────────
 // MULTI-KEY ROTATION
 // Each Google Cloud project gets its own independent 20/day free
 // quota for this model. Add one env var per key you create —

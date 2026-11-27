@@ -1,7 +1,11 @@
 import React, { useState } from 'react';
 import { useNavigate, Link } from 'react-router-dom';
-import { Compass, Lock } from 'lucide-react';
 import { supabase } from '../../services/supabaseClient';
+import Button from '../../components/common/Button';
+import PasswordInput from '../../components/common/PasswordInput';
+import logo from '../../assets/branding/logo.png';
+
+
 
 export default function ResetPasswordPage() {
   const [password, setPassword] = useState('');
@@ -12,25 +16,28 @@ export default function ResetPasswordPage() {
 
   const navigate = useNavigate();
 
+
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
 
-    if (password.length < 6) {
-      setError('Password must be at least 6 characters.');
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
       return;
     }
+
     if (password !== confirmPassword) {
       setError('Passwords do not match.');
       return;
     }
 
     setLoading(true);
-    const { error } = await supabase.auth.updateUser({ password });
+    const { error: updateError } = await supabase.auth.updateUser({ password });
     setLoading(false);
 
-    if (error) {
-      setError(error.message);
+    if (updateError) {
+      setError(updateError.message);
       return;
     }
 
@@ -39,68 +46,63 @@ export default function ResetPasswordPage() {
     setTimeout(() => navigate('/login'), 2500);
   };
 
+
+
   return (
-    <div className="min-h-screen w-full flex items-center justify-center bg-white px-6">
-      <div className="w-full max-w-sm">
-        <div className="flex items-center gap-2 mb-8 justify-center">
-          <div className="bg-sky-primary p-2 rounded-lg text-white">
-            <Compass className="w-5 h-5" />
-          </div>
-          <span className="font-bold text-xl text-navy-main">SkySurfers</span>
+    <div className="min-h-screen w-full flex items-center justify-center bg-cloud-50 px-6">
+      <div className="w-full max-w-sm bg-white border border-cloud-200 rounded-2xl shadow-soft p-8">
+
+        <div className="flex justify-center mb-6">
+          <img src={logo} alt="SkySurfers Travel and Tours" className="h-14 w-auto" />
         </div>
 
         {success ? (
           <div className="text-center space-y-3">
             <h1 className="text-lg font-bold text-navy-main">Password updated</h1>
-            <p className="text-sm text-slate-500">Redirecting you to log in with your new password…</p>
+            <p className="text-sm text-ink-secondary">Redirecting you to log in with your new password…</p>
           </div>
         ) : (
           <>
             <h1 className="text-lg font-bold text-navy-main text-center mb-1">Set a new password</h1>
-            <p className="text-sm text-slate-500 text-center mb-6">
+
+            <p className="text-sm text-ink-secondary text-center mb-6">
               Choose a new password for your account.
             </p>
 
             <form onSubmit={handleSubmit} className="space-y-4">
-              <div className="relative">
-                <Lock className="absolute left-3 top-3.5 w-4 h-4 text-slate-400" />
-                <input
-                  type="password" required placeholder="New password"
-                  value={password} onChange={(e) => setPassword(e.target.value)}
-                  className="w-full pl-10 pr-3 py-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary"
-                />
-              </div>
 
-              <div className="relative">
-                <Lock className="absolute left-3 top-3.5 w-4 h-4 text-slate-400" />
-                <input
-                  type="password" required placeholder="Confirm new password"
-                  value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
-                  className="w-full pl-10 pr-3 py-3 rounded-lg border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary"
-                />
-              </div>
+              <PasswordInput
+                required placeholder="New password" autoComplete="new-password"
+                value={password} onChange={(e) => setPassword(e.target.value)}
+              />
+
+              <PasswordInput
+                required placeholder="Confirm new password" autoComplete="new-password"
+                value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
+              />
+
+              <p className="text-[11px] text-ink-muted -mt-2">Use at least 8 characters.</p>
 
               {error && (
-                <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
+                <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
                   {error}
                 </p>
               )}
 
-              <button
-                type="submit" disabled={loading}
-                className="w-full py-3 rounded-lg bg-sky-primary hover:bg-sky-deep text-white font-semibold text-sm transition-all disabled:opacity-60"
-              >
-                {loading ? 'Updating…' : 'Update Password'}
-              </button>
+              <Button type="submit" size="lg" loading={loading} className="w-full">
+                Update Password
+              </Button>
+
             </form>
 
-            <p className="text-center text-xs text-slate-400 mt-6">
+            <p className="text-center text-xs text-ink-muted mt-6">
               <Link to="/login" className="text-sky-primary font-medium hover:underline">
                 Back to Log In
               </Link>
             </p>
           </>
         )}
+
       </div>
     </div>
   );

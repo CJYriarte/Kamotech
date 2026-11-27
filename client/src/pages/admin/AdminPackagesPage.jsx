@@ -1,209 +1,99 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { supabase } from '../../services/supabaseClient';
-import { apiRequest } from '../../services/apiClient';
 import { useAuth } from '../../context/AuthContext';
-import { Sparkles, ImagePlus } from 'lucide-react';
+import Button from '../../components/common/Button';
 
-
-const CATEGORIES = ['domestic', 'international', 'cruise', 'educational'];
-
-const EMPTY_FORM = {
-  title: '', destination: '', category: 'domestic',
-  price_per_pax: '', duration_days: '',
-  description: '', best_travel_months: '', itinerary: '',
-  total_slots: '', slots_remaining: '',
-  inclusions: '', exclusions: '', is_active: true,
-};
-
-const MAX_IMAGE_BYTES = 8 * 1024 * 1024; // 8MB, matches the server's json limit headroom
 
 
 export default function AdminPackagesPage() {
   const { profile } = useAuth();
-  const canManage = ['senior_csr', 'admin'].includes(profile?.role);
+  const canManage = ['csr', 'admin'].includes(profile?.role);
 
   const [packages, setPackages] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [showModal, setShowModal] = useState(false);
-  const [editingId, setEditingId] = useState(null);
-  const [form, setForm] = useState(EMPTY_FORM);
-  const [saving, setSaving] = useState(false);
 
-  const [aiPolishing, setAiPolishing] = useState(false);
-  const [extracting, setExtracting] = useState(false);
-  const [extractNote, setExtractNote] = useState('');
-  const fileInputRef = useRef(null);
+
 
   const fetchPackages = async () => {
     setLoading(true);
-    const { data, error } = await supabase
+
+    const { data, error: loadError } = await supabase
       .from('packages')
       .select('*')
       .order('created_at', { ascending: false });
 
-    if (error) setError(error.message);
+    if (loadError) setError(loadError.message);
     else setPackages(data);
+
     setLoading(false);
   };
 
   useEffect(() => { fetchPackages(); }, []);
 
-  const openCreateModal = () => {
-    setEditingId(null);
-    setForm(EMPTY_FORM);
-    setExtractNote('');
-    setShowModal(true);
+
+
+  const [deleteTarget, setDeleteTarget] = useState(null);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+
+
+
+  // Look first: a package that already has bookings must never be erased.
+  const openDelete = async (pkg) => {
+    setDeleteError('');
+
+    const { count, error: countError } = await supabase
+      .from('bookings')
+      .select('id', { count: 'exact', head: true })
+      .eq('package_id', pkg.id);
+
+    if (countError) { setError(countError.message); return; }
+
+    setDeleteTarget({ pkg, bookingCount: count || 0 });
   };
 
-  const openEditModal = (pkg) => {
-    setEditingId(pkg.id);
-    setForm({
-      title: pkg.title,
-      destination: pkg.destination,
-      category: pkg.category,
-      price_per_pax: pkg.price_per_pax,
-      duration_days: pkg.duration_days,
-      description: pkg.description || '',
-      best_travel_months: pkg.best_travel_months || '',
-      itinerary: (pkg.itinerary || []).join('\n'),
-      total_slots: pkg.total_slots ?? '',
-      slots_remaining: pkg.slots_remaining ?? '',
-      inclusions: (pkg.inclusions || []).join('\n'),
-      exclusions: (pkg.exclusions || []).join('\n'),
-      is_active: pkg.is_active,
-    });
-    setExtractNote('');
-    setShowModal(true);
-  };
 
-  const handleChange = (e) => {
-    const { name, value, type, checked } = e.target;
-    setForm({ ...form, [name]: type === 'checkbox' ? checked : value });
-  };
 
-  // Real AI Polish — sends the rough draft to Gemini, gets back a
-  // website-ready description plus a suggested itinerary.
-  const handleAiPolish = async () => {
-    if (!form.description.trim()) {
-      setError('Type a rough description first, then click AI Polish.');
-      return;
-    }
-    setError('');
-    setAiPolishing(true);
+  const confirmDelete = async () => {
+    setDeleting(true);
+    setDeleteError('');
 
-    try {
-      const result = await apiRequest('/ai/polish', {
-        method: 'POST',
-        body: JSON.stringify({
-          title: form.title,
-          destination: form.destination,
-          category: form.category,
-          duration_days: form.duration_days,
-          description: form.description,
-        }),
-      });
+    const { data, error: delError } = await supabase
+      .from('packages')
+      .delete()
+      .eq('id', deleteTarget.pkg.id)
+      .select('id');
 
-      setForm((prev) => ({
-        ...prev,
-        description: result.polished_description || prev.description,
-        itinerary: Array.isArray(result.suggested_itinerary) && result.suggested_itinerary.length > 0
-          ? result.suggested_itinerary.join('\n')
-          : prev.itinerary,
-      }));
-    } catch (err) {
-      setError(err.message || 'AI Polish failed. You can still edit the description manually.');
-    } finally {
-      setAiPolishing(false);
-    }
-  };
+    setDeleting(false);
 
-  // "Fill from Image" — admin uploads a flyer/photo, Gemini reads whatever
-  // it can confidently make out, and we fill in only the fields it returned.
-  // Fields it couldn't read stay untouched (never overwritten with a guess).
-  const handleImagePick = () => fileInputRef.current?.click();
-
-  const handleImageChange = async (e) => {
-    const file = e.target.files?.[0];
-    e.target.value = ''; // allow picking the same file again later
-    if (!file) return;
-
-    if (file.size > MAX_IMAGE_BYTES) {
-      setError('Image is too large (max 8MB).');
+    if (delError) {
+      setDeleteError(delError.message);
       return;
     }
 
-    setError('');
-    setExtractNote('');
-    setExtracting(true);
-
-    try {
-      const imageBase64 = await fileToBase64(file);
-      const extracted = await apiRequest('/ai/polish/extract-from-image', {
-        method: 'POST',
-        body: JSON.stringify({ imageBase64, mimeType: file.type }),
-      });
-
-      setForm((prev) => ({
-        ...prev,
-        title: extracted.title ?? prev.title,
-        destination: extracted.destination ?? prev.destination,
-        category: CATEGORIES.includes(extracted.category) ? extracted.category : prev.category,
-        price_per_pax: extracted.price_per_pax ?? prev.price_per_pax,
-        duration_days: extracted.duration_days ?? prev.duration_days,
-        description: extracted.description ?? prev.description,
-        best_travel_months: extracted.best_travel_months ?? prev.best_travel_months,
-        itinerary: Array.isArray(extracted.itinerary) && extracted.itinerary.length > 0
-          ? extracted.itinerary.join('\n')
-          : prev.itinerary,
-      }));
-
-      if (extracted.notes) setExtractNote(extracted.notes);
-    } catch (err) {
-      setError(err.message || 'Could not read that image. Try a clearer photo, or fill the form manually.');
-    } finally {
-      setExtracting(false);
+    // With row-level security a blocked delete returns no error and no rows
+    if (!data || data.length === 0) {
+      setDeleteError('Nothing was deleted. Your role may not be allowed to delete, or other records still depend on this package.');
+      return;
     }
-  };
 
-  const buildPayload = (status) => ({
-    title: form.title,
-    destination: form.destination,
-    category: form.category,
-    price_per_pax: Number(form.price_per_pax),
-    duration_days: Number(form.duration_days),
-    description: form.description,
-    best_travel_months: form.best_travel_months,
-    itinerary: form.itinerary.split('\n').map((s) => s.trim()).filter(Boolean),
-    total_slots: form.total_slots === '' ? null : Number(form.total_slots),
-    slots_remaining: form.slots_remaining === '' ? (form.total_slots === '' ? null : Number(form.total_slots)) : Number(form.slots_remaining),
-    inclusions: form.inclusions.split('\n').map((s) => s.trim()).filter(Boolean),
-    exclusions: form.exclusions.split('\n').map((s) => s.trim()).filter(Boolean),
-    is_active: status === 'published' ? true : form.is_active,
-    status,
-  });
-
-  const submitWithStatus = async (status) => {
-    setSaving(true);
-    setError('');
-
-    const payload = buildPayload(status);
-    const { error } = editingId
-      ? await supabase.from('packages').update(payload).eq('id', editingId)
-      : await supabase.from('packages').insert(payload);
-
-    setSaving(false);
-    if (error) { setError(error.message); return; }
-
-    setShowModal(false);
+    setDeleteTarget(null);
     fetchPackages();
   };
 
-  const handleDelete = async (pkg) => {
-    if (!window.confirm(`Delete "${pkg.title}"? This can't be undone.`)) return;
-    const { error } = await supabase.from('packages').delete().eq('id', pkg.id);
-    if (error) setError(error.message);
-    else fetchPackages();
+
+
+  const pauseInstead = async () => {
+    setDeleting(true);
+    const { error: pauseError } = await supabase.from('packages').update({ is_active: false }).eq('id', deleteTarget.pkg.id);
+    setDeleting(false);
+
+    if (pauseError) { setDeleteError(pauseError.message); return; }
+
+    setDeleteTarget(null);
+    fetchPackages();
   };
 
   const toggleActive = async (pkg) => {
@@ -221,15 +111,15 @@ export default function AdminPackagesPage() {
           <p className="text-ink-secondary text-sm">Create and update the travel packages customers can browse and book.</p>
         </div>
         {canManage && (
-          <button onClick={openCreateModal} className="bg-brand-red hover:bg-brand-redDeep text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-soft">
+          <Link to="/admin/packages/new" className="bg-sky-primary hover:bg-sky-deep text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-soft transition-colors">
             + New Package
-          </button>
+          </Link>
         )}
       </div>
 
       {!canManage && (
         <p className="text-xs text-amber-700 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-          Your role has view-only access to packages. Only Senior CSR and Admin can create, edit, or delete.
+          Your role has view-only access to packages. Only CSR and Admin can create, edit, or delete.
         </p>
       )}
       {error && <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{error}</p>}
@@ -264,23 +154,24 @@ export default function AdminPackagesPage() {
                   </td>
                   <td className="px-4 py-3">
                     {pkg.status === 'draft' ? (
-                      <span className="text-xs font-semibold px-2 py-1 rounded-full bg-cloud-200 text-ink-secondary">Draft</span>
+                      <span className="text-xs font-semibold px-2 py-1 rounded-full bg-cloud-200 text-ink-secondary">Unpublished (draft)</span>
                     ) : (
                       <button
                         disabled={!canManage}
                         onClick={() => toggleActive(pkg)}
+                        title={pkg.is_active ? 'Click to unpublish' : 'Click to publish'}
                         className={`text-xs font-semibold px-2 py-1 rounded-full ${
                           pkg.is_active ? 'bg-emerald-100 text-emerald-700' : 'bg-cloud-200 text-ink-secondary'
                         } ${canManage ? 'cursor-pointer' : 'cursor-default'}`}
                       >
-                        {pkg.is_active ? 'Active' : 'Paused'}
+                        {pkg.is_active ? 'Published' : 'Unpublished'}
                       </button>
                     )}
                   </td>
                   {canManage && (
                     <td className="px-4 py-3 text-right space-x-3">
-                      <button onClick={() => openEditModal(pkg)} className="text-sky-primary font-medium hover:underline">Edit</button>
-                      <button onClick={() => handleDelete(pkg)} className="text-rose-600 font-medium hover:underline">Delete</button>
+                      <Link to={`/admin/packages/${pkg.id}/edit`} className="text-sky-primary font-medium hover:underline">Edit</Link>
+                      <button onClick={() => openDelete(pkg)} className="text-rose-600 font-medium hover:underline">Delete</button>
                     </td>
                   )}
                 </tr>
@@ -290,128 +181,46 @@ export default function AdminPackagesPage() {
         )}
       </div>
 
-      {showModal && (
-        <div className="fixed inset-0 bg-navy-main/40 flex items-center justify-center p-4 z-50">
-          <div className="bg-white rounded-xl w-full max-w-lg p-6 space-y-4 max-h-[90vh] overflow-y-auto shadow-softLg">
 
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-navy-main">{editingId ? 'Edit Package' : 'New Package'}</h2>
-              <button
-                type="button"
-                onClick={handleImagePick}
-                disabled={extracting}
-                className="flex items-center gap-1.5 text-xs font-semibold text-violet-600 border border-violet-200 bg-violet-50 hover:bg-violet-100 rounded-lg px-3 py-1.5 disabled:opacity-50"
-              >
-                <ImagePlus className="w-3.5 h-3.5" />
-                {extracting ? 'Reading image…' : 'Fill from Image'}
-              </button>
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="image/*"
-                onChange={handleImageChange}
-                className="hidden"
-              />
-            </div>
+      {deleteTarget && (
+        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4 bg-navy-main/50 backdrop-blur-sm">
+          <div className="bg-white rounded-2xl max-w-sm w-full p-6 shadow-softLg">
 
-            {extractNote && (
-              <p className="text-xs text-violet-600 bg-violet-50 border border-violet-200 rounded-lg px-3 py-2">
-                ✨ {extractNote}
-              </p>
+            {deleteTarget.bookingCount > 0 ? (
+              <>
+                <h3 className="text-lg font-bold text-navy-main mb-2">This package can't be deleted</h3>
+                <p className="text-sm text-ink-secondary mb-1">{deleteTarget.pkg.title}</p>
+                <p className="text-xs text-ink-muted mb-4">
+                  It has {deleteTarget.bookingCount} booking{deleteTarget.bookingCount === 1 ? '' : 's'}, and deleting it would erase
+                  your customers' records. You can unpublish it instead, so customers no longer see it.
+                </p>
+              </>
+            ) : (
+              <>
+                <h3 className="text-lg font-bold text-navy-main mb-2">Delete this package?</h3>
+                <p className="text-sm text-ink-secondary mb-1">{deleteTarget.pkg.title}</p>
+                <p className="text-xs text-ink-muted mb-4">It has no bookings. This cannot be undone.</p>
+              </>
             )}
 
-            <div className="space-y-3">
-              <input name="title" required placeholder="Package Name" value={form.title} onChange={handleChange}
-                className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
-              <input name="destination" required placeholder="Destination" value={form.destination} onChange={handleChange}
-                className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
+            {deleteError && (
+              <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 mb-3">{deleteError}</p>
+            )}
 
-              <select name="category" value={form.category} onChange={handleChange}
-                className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm capitalize">
-                {CATEGORIES.map((c) => <option key={c} value={c}>{c}</option>)}
-              </select>
+            <div className="flex gap-2">
+              <Button variant="neutral" className="flex-1" onClick={() => setDeleteTarget(null)}>Back</Button>
 
-              <div className="grid grid-cols-2 gap-3">
-                <input name="price_per_pax" type="number" min="0" step="0.01" required placeholder="Price per pax"
-                  value={form.price_per_pax} onChange={handleChange} className="px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
-                <input name="duration_days" type="number" min="1" required placeholder="Duration (days)"
-                  value={form.duration_days} onChange={handleChange} className="px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
-              </div>
-
-              <input name="best_travel_months" placeholder="Best Travel Months (e.g. December - February)"
-                value={form.best_travel_months} onChange={handleChange} className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-xs font-medium text-ink-secondary">Description (rough draft is fine)</label>
-                  <button
-                    type="button"
-                    onClick={handleAiPolish}
-                    disabled={aiPolishing}
-                    className="flex items-center gap-1 text-xs font-semibold text-violet-600 hover:text-violet-700 disabled:opacity-50"
-                  >
-                    <Sparkles className="w-3.5 h-3.5" />
-                    {aiPolishing ? 'Polishing…' : 'AI Polish'}
-                  </button>
-                </div>
-                <textarea name="description" placeholder="Description" value={form.description} onChange={handleChange}
-                  rows={3} className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
-              </div>
-
-              <textarea name="itinerary" placeholder="Basic Itinerary (one line per day, e.g. 'Day 1: Arrival & hotel check-in')"
-                value={form.itinerary} onChange={handleChange} rows={3} className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
-
-              <div className="grid grid-cols-2 gap-3">
-                <input name="total_slots" type="number" min="0" placeholder="Total Slots"
-                  value={form.total_slots} onChange={handleChange} className="px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
-                <input name="slots_remaining" type="number" min="0" placeholder="Slots Remaining"
-                  value={form.slots_remaining} onChange={handleChange} className="px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
-              </div>
-
-              <textarea name="inclusions" placeholder="Inclusions (one per line)" value={form.inclusions} onChange={handleChange}
-                rows={3} className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
-              <textarea name="exclusions" placeholder="Exclusions (one per line)" value={form.exclusions} onChange={handleChange}
-                rows={3} className="w-full px-3 py-2 rounded-lg border border-cyan-pale text-sm" />
-
-              {editingId && (
-                <label className="flex items-center gap-2 text-sm text-ink-secondary">
-                  <input type="checkbox" name="is_active" checked={form.is_active} onChange={handleChange} />
-                  Active (visible to customers, only applies once published)
-                </label>
+              {deleteTarget.bookingCount > 0 ? (
+                <Button className="flex-1" loading={deleting} onClick={pauseInstead}>Unpublish package</Button>
+              ) : (
+                <Button variant="danger" className="flex-1" loading={deleting} onClick={confirmDelete}>Delete</Button>
               )}
-
-              <div className="flex justify-end gap-3 pt-2">
-                <button type="button" onClick={() => setShowModal(false)}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold border border-sky-primary text-sky-primary hover:bg-cloud-100">
-                  Cancel
-                </button>
-                <button type="button" disabled={saving} onClick={() => submitWithStatus('draft')}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold border border-sky-primary text-sky-primary hover:bg-cloud-100 disabled:opacity-60">
-                  Save Draft
-                </button>
-                <button type="button" disabled={saving} onClick={() => submitWithStatus('published')}
-                  className="px-4 py-2 rounded-lg text-sm font-semibold bg-brand-red hover:bg-brand-redDeep text-white disabled:opacity-60">
-                  {saving ? 'Saving…' : 'Publish'}
-                </button>
-              </div>
             </div>
+
           </div>
         </div>
       )}
 
     </div>
   );
-}
-
-function fileToBase64(file) {
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader();
-    reader.onload = () => {
-      // reader.result is "data:image/png;base64,AAAA..." — strip the prefix
-      const base64 = reader.result.split(',')[1];
-      resolve(base64);
-    };
-    reader.onerror = reject;
-    reader.readAsDataURL(file);
-  });
 }

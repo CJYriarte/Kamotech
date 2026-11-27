@@ -1,9 +1,13 @@
 import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
-import { Mail, Lock } from 'lucide-react';
+import { useNavigate, useLocation, Link } from 'react-router-dom';
+import { Mail } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
+import { supabase } from '../../services/supabaseClient';
+import Button from '../../components/common/Button';
+import PasswordInput from '../../components/common/PasswordInput';
 import logo from '../../assets/branding/logo.png';
 import bgStaffPortal from '../../assets/branding/bg-staff-portal.png';
+
 
 
 export default function StaffLoginPage() {
@@ -13,22 +17,54 @@ export default function StaffLoginPage() {
 
   const { signIn } = useAuth();
   const navigate = useNavigate();
+  const location = useLocation();
+
+  // Mensahe galing sa ibang pahina (halimbawa: "Password changed...")
+  const infoMessage = location.state && location.state.message ? location.state.message : '';
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
+
+
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError('');
     setLoading(true);
+
     try {
-      await signIn(form.email, form.password);
-      navigate('/admin/dashboard');
+      const result = await signIn(form.email, form.password);
+
+      // Tingnan agad ang profile ng nag-login para malaman kung kailangan pa
+      // niyang palitan ang temporary password. (Binabasa ang sarili niyang
+      // profile lang; pinapayagan ito ng database.)
+      const userId = result && result.user ? result.user.id : null;
+      let mustChange = false;
+
+      if (userId) {
+        const { data: profileRow } = await supabase
+          .from('profiles')
+          .select('must_change_password')
+          .eq('id', userId)
+          .maybeSingle();
+
+        if (profileRow && profileRow.must_change_password === true) {
+          mustChange = true;
+        }
+      }
+
+      if (mustChange) {
+        navigate('/change-password');
+      } else {
+        navigate('/admin/dashboard');
+      }
     } catch (err) {
       setError(err.message || 'Invalid staff credentials.');
     } finally {
       setLoading(false);
     }
   };
+
+
 
   return (
     <div
@@ -46,23 +82,26 @@ export default function StaffLoginPage() {
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
+
+          {infoMessage && (
+            <p className="text-xs text-emerald-200 bg-emerald-950/50 border border-emerald-900 rounded-lg px-3 py-2">
+              {infoMessage}
+            </p>
+          )}
+
           <div className="relative">
             <Mail className="absolute left-3 top-3.5 w-4 h-4 text-cyan-light" />
             <input
-              type="email" name="email" required placeholder="Username / Email"
+              type="email" name="email" required placeholder="Username / Email" autoComplete="username"
               value={form.email} onChange={handleChange}
               className="w-full pl-10 pr-3 py-3 rounded-lg bg-navy-deep border border-navy-deep text-white text-sm placeholder-cyan-light/60 focus:outline-none focus:ring-2 focus:ring-sky-primary"
             />
           </div>
 
-          <div className="relative">
-            <Lock className="absolute left-3 top-3.5 w-4 h-4 text-cyan-light" />
-            <input
-              type="password" name="password" required placeholder="Password"
-              value={form.password} onChange={handleChange}
-              className="w-full pl-10 pr-3 py-3 rounded-lg bg-navy-deep border border-navy-deep text-white text-sm placeholder-cyan-light/60 focus:outline-none focus:ring-2 focus:ring-sky-primary"
-            />
-          </div>
+          <PasswordInput
+            tone="dark" name="password" required placeholder="Password" autoComplete="current-password"
+            value={form.password} onChange={handleChange}
+          />
 
           {error && (
             <p className="text-xs text-rose-300 bg-rose-950/50 border border-rose-900 rounded-lg px-3 py-2">
@@ -70,12 +109,10 @@ export default function StaffLoginPage() {
             </p>
           )}
 
-          <button
-            type="submit" disabled={loading}
-            className="w-full py-3 rounded-lg bg-brand-red hover:bg-brand-redDeep text-white font-semibold text-sm transition-all disabled:opacity-60"
-          >
-            {loading ? 'Signing in…' : 'Log In'}
-          </button>
+          <Button type="submit" size="lg" loading={loading} className="w-full">
+            Log In
+          </Button>
+
         </form>
 
         <p className="text-center text-xs text-cyan-light mt-6">
@@ -84,6 +121,7 @@ export default function StaffLoginPage() {
             Go to customer login
           </Link>
         </p>
+
       </div>
     </div>
   );

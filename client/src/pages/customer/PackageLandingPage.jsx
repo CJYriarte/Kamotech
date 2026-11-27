@@ -18,9 +18,10 @@ import {
   Wallet,
   Image as ImageIcon,
 } from 'lucide-react';
+import { PROMOTIONS_ENABLED } from '../../utils/features';
 import { supabase } from '../../services/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
-import BookingModal from '../../components/customer/BookingModal';
+import { useCurrency } from '../../context/CurrencyContext';
 import {
   formatPeso,
   formatDate,
@@ -56,7 +57,7 @@ function itineraryText(line) {
 function SectionTitle({ children }) {
   return (
     <h2 className="flex items-center gap-2 text-2xl font-bold text-ink-primary mb-5">
-      <span className="w-1 h-6 rounded bg-brand-red" />
+      <span className="w-1 h-6 rounded bg-sky-primary" />
       {children}
     </h2>
   );
@@ -65,6 +66,7 @@ function SectionTitle({ children }) {
 
 
 export default function PackageLandingPage() {
+  const { money } = useCurrency();
   const { id } = useParams();
   const navigate = useNavigate();
   const { user } = useAuth();
@@ -81,8 +83,6 @@ export default function PackageLandingPage() {
 
   const [activeTab, setActiveTab] = useState('packages');
   const [lightboxIndex, setLightboxIndex] = useState(null);
-  const [bookingOpen, setBookingOpen] = useState(false);
-  const [confirmedId, setConfirmedId] = useState(null);
   const [isFavorite, setIsFavorite] = useState(false);
 
 
@@ -201,15 +201,13 @@ export default function PackageLandingPage() {
       return;
     }
 
-    setBookingOpen(true);
-  };
+    const params = new URLSearchParams();
 
+    if (departureId) params.set('departure', departureId);
+    if (travelDate) params.set('date', travelDate);
+    params.set('pax', String(pax));
 
-
-  const handleBookingSuccess = (bookingId) => {
-    setBookingOpen(false);
-    setConfirmedId(bookingId);
-    loadDepartures();
+    navigate(`/checkout/${id}?${params.toString()}`);
   };
 
 
@@ -395,7 +393,7 @@ export default function PackageLandingPage() {
                     onClick={() => scrollToSection(tab.key)}
                     className={`py-3 text-sm font-semibold whitespace-nowrap border-b-2 transition-colors ${
                       activeTab === tab.key
-                        ? 'border-brand-red text-ink-primary'
+                        ? 'border-sky-primary text-ink-primary'
                         : 'border-transparent text-ink-secondary hover:text-ink-primary'
                     }`}
                   >
@@ -445,7 +443,7 @@ export default function PackageLandingPage() {
                                   full
                                     ? 'bg-cloud-100 border-cloud-200 text-ink-muted cursor-not-allowed'
                                     : active
-                                    ? 'border-brand-red bg-red-50 text-brand-red'
+                                    ? 'border-sky-primary bg-sky-primary/10 text-sky-deep'
                                     : 'border-cloud-200 bg-white text-ink-primary hover:border-ink-muted'
                                 }`}
                               >
@@ -464,7 +462,7 @@ export default function PackageLandingPage() {
                             min={localToday()}
                             value={travelDate}
                             onChange={(e) => setTravelDate(e.target.value)}
-                            className="px-4 py-2.5 rounded-xl border border-cloud-200 text-sm text-ink-primary focus:outline-none focus:border-brand-red"
+                            className="px-4 py-2.5 rounded-xl border border-cloud-200 text-sm text-ink-primary focus:outline-none focus:border-sky-primary"
                           />
                           <p className="text-xs text-ink-muted mt-2">This package has flexible dates. Pick the day you want to travel.</p>
                         </div>
@@ -504,14 +502,14 @@ export default function PackageLandingPage() {
                     <div className="flex flex-wrap items-center justify-between gap-4 pt-5 border-t border-cloud-200">
 
                       <div>
-                        <p className="text-xs text-ink-muted">{formatPeso(pkg.price_per_pax)} × {pax} traveler{pax === 1 ? '' : 's'}</p>
-                        <p className="text-2xl font-black text-ink-primary">{formatPeso(total)}</p>
+                        <p className="text-xs text-ink-muted">{money(pkg.price_per_pax)} × {pax} traveler{pax === 1 ? '' : 's'}</p>
+                        <p className="text-2xl font-black text-ink-primary">{money(total)}</p>
                       </div>
 
                       <button
                         onClick={handleBookClick}
                         disabled={!canBook}
-                        className="px-8 py-3 rounded-lg bg-brand-red hover:bg-brand-redDeep text-white font-bold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+                        className="px-8 py-3 rounded-lg bg-sky-primary hover:bg-sky-deep text-white font-bold text-sm transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
                       >
                         {canBook ? 'Book now' : hasDepartures ? 'Select a departure date' : 'Select a travel date'}
                       </button>
@@ -534,7 +532,7 @@ export default function PackageLandingPage() {
                 </p>
 
                 {pkg.expires_at && !expired && (
-                  <p className="mt-4 text-xs text-brand-red font-semibold">
+                  <p className="mt-4 text-xs text-sky-deep font-semibold">
                     Booking closes {new Date(pkg.expires_at).toLocaleDateString('en-PH', { year: 'numeric', month: 'long', day: 'numeric' })}
                   </p>
                 )}
@@ -610,18 +608,19 @@ export default function PackageLandingPage() {
 
             <div className="border border-cloud-200 rounded-xl p-5">
               <p className="text-xl font-bold text-ink-primary mb-4">
-                From {formatPeso(pkg.price_per_pax)}
+                From {money(pkg.price_per_pax)}
                 <span className="text-xs font-normal text-ink-muted"> / pax</span>
               </p>
 
               <button
                 onClick={() => scrollToSection('packages')}
-                className="w-full py-3 rounded-lg bg-brand-red hover:bg-brand-redDeep text-white font-bold text-sm transition-colors"
+                className="w-full py-3 rounded-lg bg-sky-primary hover:bg-sky-deep text-white font-bold text-sm transition-colors"
               >
-                Check availability
+                Book now
               </button>
             </div>
 
+            {PROMOTIONS_ENABLED && (
             <div className="border border-cloud-200 rounded-xl p-5">
               <p className="text-sm font-bold text-ink-primary mb-3">Promo codes</p>
 
@@ -641,6 +640,7 @@ export default function PackageLandingPage() {
                 </div>
               )}
             </div>
+            )}
 
           </aside>
 
@@ -654,14 +654,14 @@ export default function PackageLandingPage() {
       <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-cloud-200 px-4 py-3 flex items-center justify-between gap-3 shadow-softLg">
         <div>
           <span className="text-xs text-ink-muted">From</span>
-          <p className="text-lg font-black text-ink-primary leading-none">{formatPeso(pkg.price_per_pax)}</p>
+          <p className="text-lg font-black text-ink-primary leading-none">{money(pkg.price_per_pax)}</p>
         </div>
 
         <button
           onClick={() => scrollToSection('packages')}
-          className="px-6 py-2.5 rounded-lg bg-brand-red text-white font-bold text-sm"
+          className="px-6 py-2.5 rounded-lg bg-sky-primary hover:bg-sky-deep text-white font-bold text-sm"
         >
-          Check availability
+          Book now
         </button>
       </div>
 
@@ -700,47 +700,6 @@ export default function PackageLandingPage() {
       )}
 
 
-
-      {/* Booking form */}
-      <BookingModal
-        pkg={bookingOpen ? pkg : null}
-        departures={departures}
-        initialDepartureId={departureId}
-        initialTravelDate={travelDate}
-        initialPax={pax}
-        onClose={() => setBookingOpen(false)}
-        onSuccess={handleBookingSuccess}
-      />
-
-
-
-      {/* Confirmation */}
-      {confirmedId && (
-        <div className="fixed inset-0 z-[70] flex items-center justify-center p-4 bg-navy-main/40 backdrop-blur-sm">
-          <div className="bg-white rounded-2xl max-w-sm w-full p-6 text-center shadow-softLg">
-
-            <h2 className="text-lg font-bold text-navy-main mb-2">Booking confirmed! 🎉</h2>
-
-            <p className="text-ink-secondary text-sm mb-1">Your booking is now pending.</p>
-            <p className="text-xs text-ink-muted mb-5 break-all">Booking ID: {confirmedId}</p>
-
-            <button
-              onClick={() => navigate('/dashboard')}
-              className="w-full py-3 rounded-lg bg-brand-red hover:bg-brand-redDeep text-white font-bold text-sm mb-2"
-            >
-              View my bookings
-            </button>
-
-            <button
-              onClick={() => setConfirmedId(null)}
-              className="w-full py-2.5 rounded-lg border border-cyan-pale text-ink-secondary font-semibold text-sm hover:border-sky-primary"
-            >
-              Keep browsing
-            </button>
-
-          </div>
-        </div>
-      )}
 
     </div>
   );

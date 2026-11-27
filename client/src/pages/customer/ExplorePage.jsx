@@ -12,6 +12,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import PackageCard from '../../components/customer/PackageCard';
+import { PROMOTIONS_ENABLED } from '../../utils/features';
 import { supabase } from '../../services/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
 import {
@@ -297,13 +298,17 @@ export default function ExplorePage() {
     const map = new Map();
 
     packages.forEach((p) => {
-      const name = (p.destination || '').trim();
-      if (!name) return;
+      const raw = (p.destination || '').trim().replace(/\s+/g, ' ');
+      if (!raw) return;
 
-      const entry = map.get(name) || { name, count: 0, image: null };
+      // "japan", "Japan" and "JAPAN" are one destination
+      const key = raw.toLowerCase();
+      const nice = raw.replace(/\b\w/g, (c) => c.toUpperCase());
+
+      const entry = map.get(key) || { name: nice, count: 0, image: null };
       entry.count += 1;
       if (!entry.image) entry.image = getImages(p)[0] || null;
-      map.set(name, entry);
+      map.set(key, entry);
     });
 
     return [...map.values()].sort((a, b) => b.count - a.count).slice(0, 10);
@@ -362,7 +367,7 @@ export default function ExplorePage() {
               className="flex-1 min-w-0 px-3 py-2.5 text-sm text-navy-main placeholder-ink-muted focus:outline-none"
             />
 
-            <button type="submit" className="px-8 py-2.5 rounded-md bg-brand-red hover:bg-brand-redDeep text-white font-bold text-sm transition-colors">
+            <button type="submit" className="px-8 py-2.5 rounded-md bg-sky-primary hover:bg-sky-deep text-white font-bold text-sm transition-colors">
               Search
             </button>
 
@@ -387,10 +392,10 @@ export default function ExplorePage() {
                 key={key}
                 onClick={() => pickCategory(key)}
                 className={`flex flex-col items-center justify-center gap-2 h-20 rounded-lg border bg-white text-xs font-medium transition-colors ${
-                  active ? 'border-brand-red text-brand-red' : 'border-cloud-200 text-ink-primary hover:border-ink-muted'
+                  active ? 'border-sky-primary text-sky-primary' : 'border-cloud-200 text-ink-primary hover:border-ink-muted'
                 }`}
               >
-                <Icon className={`w-6 h-6 ${active ? 'text-brand-red' : 'text-sky-primary'}`} />
+                <Icon className={`w-6 h-6 ${active ? 'text-sky-primary' : 'text-sky-primary'}`} />
                 {label}
               </button>
             );
@@ -450,7 +455,7 @@ export default function ExplorePage() {
           <>
 
             {/* ---------- Offers for you (real promotions) ---------- */}
-            {promotions.length > 0 && (
+            {PROMOTIONS_ENABLED && promotions.length > 0 && (
               <Section title="Offers for you">
                 <ScrollRow>
                   {promotions.map((promo, i) => {

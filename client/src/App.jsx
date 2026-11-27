@@ -1,18 +1,25 @@
 import React from 'react';
 import { BrowserRouter as Router, Routes, Route, Outlet, useLocation } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
+import { CurrencyProvider } from './context/CurrencyContext';
 import Navbar from './components/common/Navbar';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import SkyBotLauncher from './components/common/SkyBotLauncher';
 import ExplorePage from './pages/customer/ExplorePage';
 import PackageLandingPage from './pages/customer/PackageLandingPage';
+import PayInstallmentPage from './pages/customer/PayInstallmentPage';
+import CheckoutPage from './pages/customer/CheckoutPage';
+import EditBookingPage from './pages/customer/EditBookingPage';
 import CustomerDashboard from './pages/customer/CustomerDashboard';
 import TripMatcherPage from './pages/customer/TripMatcherPage';
 import SkyBotPage from './pages/customer/SkyBotPage';
 import AdminSidebar from './components/admin/AdminSideBar';
 import AdminDashboard from './pages/admin/AdminDashBoard';
 import AdminPackagesPage from './pages/admin/AdminPackagesPage';
+import AdminPackageFormPage from './pages/admin/AdminPackageFormPage';
 import AdminBookingsPage from './pages/admin/AdminBookingsPage';
+import AdminPromotionsPage from './pages/admin/AdminPromotionsPage';
+import AdminPromotionFormPage from './pages/admin/AdminPromotionFormPage';
 import AdminInquiriesPage from './pages/admin/AdminInquiriesPage';
 import AdminFollowUpsPage from './pages/admin/AdminFollowUpsPage';
 import ManageStaffPage from './pages/admin/ManageStaffPage';
@@ -21,11 +28,13 @@ import LoginPage from './pages/auth/LoginPage';
 import StaffLoginPage from './pages/auth/StaffLoginPage';
 import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage';
+import ChangePasswordPage from './pages/auth/ChangePasswordPage';
 import ProfileSettingsPage from './pages/common/ProfileSettingsPage';
 
 
 
-const STAFF_ROLES = ['junior_csr', 'senior_csr', 'tour_coordinator', 'tour_guide', 'admin'];
+// Only 3 roles exist now: customer, csr, admin. Staff = csr and admin.
+const STAFF_ROLES = ['csr', 'admin'];
 
 
 
@@ -64,6 +73,7 @@ function AdminLayout() {
 export default function App() {
   return (
     <AuthProvider>
+      <CurrencyProvider>
       <Router>
         <Routes>
 
@@ -71,6 +81,7 @@ export default function App() {
           <Route path="/admin/login" element={<StaffLoginPage />} />
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
+          <Route path="/change-password" element={<ChangePasswordPage />} />
 
           <Route element={<CustomerLayout />}>
             <Route path="/" element={<ExplorePage />} />
@@ -81,6 +92,9 @@ export default function App() {
 
             <Route element={<ProtectedRoute />}>
               <Route path="/dashboard" element={<CustomerDashboard />} />
+              <Route path="/pay/:installmentId" element={<PayInstallmentPage />} />
+              <Route path="/checkout/:packageId" element={<CheckoutPage />} />
+              <Route path="/bookings/:bookingId/edit" element={<EditBookingPage />} />
 
               <Route path="/profile" element={<ProfileSettingsPage />} />
             </Route>
@@ -90,17 +104,25 @@ export default function App() {
             <Route element={<AdminLayout />}>
               <Route path="/admin/dashboard" element={<AdminDashboard />} />
               <Route path="/admin/packages" element={<AdminPackagesPage />} />
+              <Route path="/admin/packages/new" element={<AdminPackageFormPage />} />
+              <Route path="/admin/packages/:id/edit" element={<AdminPackageFormPage />} />
               <Route path="/admin/bookings" element={<AdminBookingsPage />} />
+              <Route path="/admin/promotions" element={<AdminPromotionsPage />} />
+              <Route path="/admin/promotions/new" element={<AdminPromotionFormPage />} />
+              <Route path="/admin/promotions/:id/edit" element={<AdminPromotionFormPage />} />
               <Route path="/admin/inquiries" element={<AdminInquiriesPage />} />
               <Route path="/admin/follow-ups" element={<AdminFollowUpsPage />} />
               <Route path="/admin/my-tours" element={<MyToursPage />} />
-              <Route path="/admin/staff" element={<ManageStaffPage />} />
+              <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
+                <Route path="/admin/staff" element={<ManageStaffPage />} />
+              </Route>
               <Route path="/admin/profile" element={<ProfileSettingsPage />} />
             </Route>
           </Route>
 
         </Routes>
       </Router>
+      </CurrencyProvider>
     </AuthProvider>
   );
 }

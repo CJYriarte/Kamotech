@@ -26,11 +26,17 @@ export function normalizeTravelers(list, count, defaultFirstName = '') {
 
 
 
-export function travelersComplete(travelers) {
+export function travelersComplete(travelers, options = {}) {
+  const { requirePassport = false } = options;
+
   return (
     Array.isArray(travelers) &&
     travelers.length > 0 &&
-    travelers.every((t) => (t.full_name || '').trim().length > 1)
+    travelers.every(
+      (t) =>
+        (t.full_name || '').trim().length > 1 &&
+        (!requirePassport || (t.passport_number || '').trim().length > 3)
+    )
   );
 }
 
@@ -41,7 +47,7 @@ const inputClass =
 
 
 
-export default function TravelerForm({ travelers, onChange }) {
+export default function TravelerForm({ travelers, onChange, requirePassport = false }) {
   const update = (index, field, value) => {
     onChange(travelers.map((t, i) => (i === index ? { ...t, [field]: value } : t)));
   };
@@ -84,7 +90,9 @@ export default function TravelerForm({ travelers, onChange }) {
             </div>
 
             <div>
-              <label className="text-xs text-ink-muted block mb-1">Passport number (optional)</label>
+              <label className="text-xs text-ink-muted block mb-1">
+                {requirePassport ? 'Passport number *' : 'Passport number (optional)'}
+              </label>
               <input
                 type="text"
                 value={t.passport_number}

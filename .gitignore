@@ -16,3 +16,5 @@ build/
 
 # Report ng verify script
 verify-report-*.txt
+
+*.timestamp-*

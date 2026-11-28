@@ -14,7 +14,7 @@ export function isText(value) {
 }
 
 
-// Text na may laman at hindi lalampas sa max na haba
+// Text na may laman at hindi lalampas sa max na length
 export function isTextWithin(value, maxLength) {
   if (!isText(value)) {
     return false;
@@ -34,7 +34,7 @@ export function isTextWithin(value, maxLength) {
 }
 
 
-// Optional na text: puwedeng walang laman, pero kung meron, dapat text at hindi masyadong mahaba
+// Optional text: pedeng walang laman, pero kung meron, dapat text at hindi masyadong mahaba
 export function isOptionalTextWithin(value, maxLength) {
   if (value === undefined || value === null || value === '') {
     return true;
@@ -92,11 +92,20 @@ export function checkPasswordStrength(password) {
     return 'Password must be at most ' + PASSWORD_MAX_LENGTH + ' characters';
   }
 
-  const hasLetter = /[A-Za-z]/.test(password);
-  const hasNumber = /[0-9]/.test(password);
+  /*
+    The rule: at least one lowercase letter, one uppercase letter and
+    one number. This is the same rule as the website and Supabase.
+  */
+  if (!/[a-z]/.test(password)) {
+    return 'Password must contain at least one lowercase letter';
+  }
 
-  if (!hasLetter || !hasNumber) {
-    return 'Password must contain at least one letter and one number';
+  if (!/[A-Z]/.test(password)) {
+    return 'Password must contain at least one uppercase letter';
+  }
+
+  if (!/[0-9]/.test(password)) {
+    return 'Password must contain at least one number';
   }
 
   return '';

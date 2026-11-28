@@ -1,24 +1,24 @@
-// =====================================================================
-// authMiddleware.js
-// Ang "middleware" ay parang GUWARDIYA sa pinto ng bawat route.
-// Bago makapasok ang request, dumadaan muna dito.
-//
-// Ang trabaho ng guwardiya:
-//   1) Kunin ang login token mula sa header ("Authorization: Bearer ...")
-//   2) Itanong sa Supabase kung totoo ang token (hindi pwedeng peke)
-//   3) Hanapin ang profile ng user sa DATABASE para malaman ang ROLE niya
-//      (HINDI tayo naniniwala sa role na galing sa browser)
-//   4) Harangin kung deactivated, naka-lock, o kailangan pang palitan
-//      ang password
-// =====================================================================
+/*
+ authMiddleware.js
+ Ang "middleware" ay parang guard sa pinto ng bawat route.
+ Bago makapasok ang request, dumadaan muna dito.
+
+ Ang trabaho ng security is:
+   1) Kunin ang login token mula sa header ("Authorization: Bearer ")
+   2) Iask sa Supabase kung totoo ang token (hindi pwedeng peke)
+   3) Hanapin ang profile ng user sa DATABASE para malaman ang ROLE niya
+      (HINDI tayo naniniwala sa role na galing sa browser)
+   4) Harangin kung deactivated, naka-lock, o kailangan pang palitan
+      ang password
+*/
 
 import { supabaseAdmin } from '../config/supabase.js';
 
 
-// ---------------------------------------------------------------------
+
 // Kunin ang token sa header. Kung wala o mali ang format, bumabalik ng ''.
 // Ang tamang header ay ganito:  Authorization: Bearer abc123...
-// ---------------------------------------------------------------------
+
 function getTokenFromRequest(req) {
   const authHeader = req.headers.authorization;
 
@@ -34,12 +34,12 @@ function getTokenFromRequest(req) {
 }
 
 
-// ---------------------------------------------------------------------
-// Alamin kung SINO ang may-ari ng token at ano ang profile niya.
-// Ang bumabalik ay isa sa dalawa:
-//   { user, profile }   -> okay
-//   { problem }         -> may problema (may status at mensahe)
-// ---------------------------------------------------------------------
+/* 
+ Alamin kung SINO ang may-ari ng token at ano ang profile niya.
+ Ang bumabalik ay isa sa dalawa:
+   { user, profile }   -> okay
+   { problem }         -> may problema (may status at mensahe)
+*/ 
 async function loadUserFromToken(token) {
   // Hakbang 1: itanong sa Supabase kung totoo ang token
   const { data, error } = await supabaseAdmin.auth.getUser(token);
@@ -50,7 +50,7 @@ async function loadUserFromToken(token) {
 
   const user = data.user;
 
-  // Hakbang 2: kunin ang profile (dito nakatago ang role)
+  // Step 2: kunin ang profile (dito nakatago ang role)
   const { data: profile, error: profileError } = await supabaseAdmin
     .from('profiles')
     .select('role, full_name, is_active, must_change_password, locked_until')
@@ -67,12 +67,12 @@ async function loadUserFromToken(token) {
     return { problem: { status: 403, message: 'Forbidden: User profile not found' } };
   }
 
-  // Hakbang 3: deactivated ba ang account?
+  // Step 3: deactivated ba ang account?
   if (profile.is_active === false) {
     return { problem: { status: 403, message: 'Forbidden: This account is deactivated' } };
   }
 
-  // Hakbang 4: naka-lock ba ang account (dahil sa maraming maling login)?
+  // Step 4: naka-lock ba ang account (dahil sa maraming maling login)?
   if (profile.locked_until) {
     const lockedUntilTime = new Date(profile.locked_until).getTime();
 
@@ -85,9 +85,7 @@ async function loadUserFromToken(token) {
 }
 
 
-// ---------------------------------------------------------------------
-// Ilagay sa req.user ang mga datos na kailangan ng mga route.
-// ---------------------------------------------------------------------
+// Ilagay sa req.user ang mga data na kailangan ng mga route.
 function attachUserToRequest(req, user, profile) {
   req.user = {
     id: user.id,
@@ -99,11 +97,11 @@ function attachUserToRequest(req, user, profile) {
 }
 
 
-// ---------------------------------------------------------------------
-// Gumagawa ng guwardiya. Ang "allowPasswordChange" ay para sa 2 route
-// lang (/me at /change-password) na pwedeng gamitin kahit hindi pa
-// napapalitan ang temporary password.
-// ---------------------------------------------------------------------
+/*
+ Gumagawa ng guwardiya. Ang "allowPasswordChange" ay para sa 2 route
+ lang (/me at /change-password) na pwedeng gamitin kahit hindi pa
+ napapalitan ang temporary password.
+*/
 function makeVerifier(allowPasswordChange) {
   return async function verifier(req, res, next) {
     const token = getTokenFromRequest(req);
@@ -138,17 +136,17 @@ function makeVerifier(allowPasswordChange) {
 }
 
 
-// Karaniwang guwardiya: kailangan naka-login AT napalitan na ang temp password
+// Karaniwang security: kailangan naka-login At napalitan na ang temp password
 export const verifyJwt = makeVerifier(false);
 
 // Para sa /me at /change-password lang
 export const verifyJwtAllowPasswordChange = makeVerifier(true);
 
 
-// ---------------------------------------------------------------------
-// Optional login: kung may token, alamin kung sino. Kung wala (o mali),
-// ituring na GUEST. Ginagamit lang kapag AI_REQUIRE_LOGIN=false.
-// ---------------------------------------------------------------------
+/*
+ Optional login: kung may token, alamin kung sino. Kung wala (o mali),
+ ituring na GUEST. Ginagamit lang kapag AI_REQUIRE_LOGIN=false.
+*/
 export async function optionalJwt(req, res, next) {
   const token = getTokenFromRequest(req);
 
@@ -173,11 +171,11 @@ export async function optionalJwt(req, res, next) {
 }
 
 
-// ---------------------------------------------------------------------
-// Role guard: ang role lang na nasa listahan ang pwede.
-// Gamitin ito PAGKATAPOS ng verifyJwt.
-// Halimbawa: requireRole(['admin'])
-// ---------------------------------------------------------------------
+/*
+ Role guard: ang role lang na nasa listahan ang pwede.
+ Gamitin ito PAGKATAPOS ng verifyJwt.
+ Halimbawa: requireRole(['admin'])
+*/ 
 export function requireRole(allowedRoles) {
   return function roleGuard(req, res, next) {
     if (!req.user) {

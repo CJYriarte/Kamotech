@@ -1,13 +1,15 @@
-// =====================================================================
-// index.js  --  ang PINTO ng server. Dito pinagsasama ang lahat.
-//
-// Ang ORDER ng app.use() ay mahalaga: nauuna ang mga guwardiya
-// (helmet, cors, limit), saka ang mga route, at sa dulo ang
-// salo ng error.
-// =====================================================================
+/*
+  index.js  --  the front door of the server. Everything is joined here.
 
-// DAPAT NAUUNA ito: nilo-load ang .env bago ang ibang file
-// (kailangan ito ng geminiService para sa API key).
+  The ORDER of app.use() is important:
+  first the guards (helmet, cors, limits), then the routes,
+  and at the end the error catchers.
+*/
+
+/*
+  This line MUST come first. It loads the .env file before any other file
+  is loaded (geminiService needs it for the API key).
+*/
 import 'dotenv/config';
 
 import express from 'express';
@@ -28,6 +30,7 @@ import { notFound, errorHandler } from './middleware/errorHandler.js';
 
 import authRoutes from './routes/authRoutes.js';
 import staffRoutes from './routes/staffRoutes.js';
+import customerRoutes from './routes/customerRoutes.js';
 import chatRoutes from './routes/chatRoutes.js';
 import matchRoutes from './routes/matchRoutes.js';
 import polishRoutes from './routes/polishRoutes.js';
@@ -36,21 +39,26 @@ const app = express();
 const PORT = process.env.PORT || 5000;
 
 
-// ---------- Kapag naka-deploy sa likod ng proxy (Render, Vercel...) ----------
-// Para tama ang IP address na nakikita ng rate limiter.
+/*
+  When the server is deployed behind a proxy (Render, Vercel, and so on),
+  this makes the rate limiter see the real IP address of the user.
+*/
 if (process.env.TRUST_PROXY) {
   const proxyCount = Number(process.env.TRUST_PROXY);
   app.set('trust proxy', Number.isFinite(proxyCount) ? proxyCount : process.env.TRUST_PROXY);
 }
 
 
-// ---------- Mga pangkalahatang proteksyon ----------
+/* ---------- General protections ---------- */
 
-// Security headers
+/* Security headers */
 app.use(helmet());
 
-// CORS: ang mga website lang sa CLIENT_URL ang pwedeng tumawag.
-// Walang "origin" = hindi galing sa browser (halimbawa curl/Postman), pinapayagan.
+/*
+  CORS: only the websites listed in CLIENT_URL can call this server.
+  A request with no "origin" does not come from a browser (for example
+  curl or Postman), so it is allowed.
+*/
 app.use(
   cors({
     origin: function (origin, callback) {
@@ -67,14 +75,16 @@ app.use(
   })
 );
 
-// Limit sa lahat ng request (bawat IP)
+/* Limit for all requests (counted per IP address) */
 app.use(globalLimiter);
 
 
-// ---------- AI para sa STAFF (Polish at Fill from Image) ----------
-// Order: login -> role -> limit -> basahin ang body (10mb dito lang) -> route.
-// Ang login ay UNA bago basahin ang malaking body, kaya hindi makakapagpadala
-// ng 10mb ang walang karapatan.
+/*
+  ---------- AI for STAFF (Polish and Fill from Image) ----------
+  Order: login -> role -> limit -> read the body (10mb only here) -> route.
+  The login check comes BEFORE the big body is read, so a person who is
+  not allowed cannot send 10mb to the server.
+*/
 app.use(
   '/api/v1/ai/polish',
   verifyJwt,
@@ -85,16 +95,20 @@ app.use(
 );
 
 
-// ---------- Lahat ng iba: maliit lang ang body limit ----------
+/* ---------- Everything else: the body limit is small ---------- */
 app.use(express.json({ limit: MAX_JSON_BODY }));
 
 
-// ---------- Mga route ----------
-// SkyBot at Find My Trip: kailangan ng login (default) o optional (guest, mas mahigpit na limit)
+/*
+  ---------- Routes ----------
+  SkyBot and Find My Trip need a login (default), or the login is optional
+  (guest users, with a stricter limit).
+*/
 const aiAuth = AI_REQUIRE_LOGIN ? verifyJwt : optionalJwt;
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/staff', staffRoutes);
+app.use('/api/v1/customers', customerRoutes);
 app.use('/api/v1/chat', aiAuth, aiLimiter, chatRoutes);
 app.use('/api/v1/match', aiAuth, aiLimiter, matchRoutes);
 
@@ -103,7 +117,7 @@ app.get('/api/v1/health', function (req, res) {
 });
 
 
-// ---------- Dulo: 404 at error handler (DAPAT huli) ----------
+/* ---------- The end: 404 and the error handler (they MUST be last) ---------- */
 app.use(notFound);
 app.use(errorHandler);
 

@@ -4,6 +4,7 @@ import { supabase } from '../../services/supabaseClient';
 import Button from '../../components/common/Button';
 import PasswordInput from '../../components/common/PasswordInput';
 import logo from '../../assets/branding/logo.png';
+import { checkPasswordRule, PASSWORD_HINT } from '../../utils/passwordRules';
 
 
 
@@ -22,8 +23,11 @@ export default function ResetPasswordPage() {
     e.preventDefault();
     setError('');
 
-    if (password.length < 8) {
-      setError('Password must be at least 8 characters.');
+    /* Same password rule as the server and Supabase */
+    const passwordProblem = checkPasswordRule(password);
+
+    if (passwordProblem) {
+      setError(passwordProblem);
       return;
     }
 
@@ -81,7 +85,7 @@ export default function ResetPasswordPage() {
                 value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)}
               />
 
-              <p className="text-[11px] text-ink-muted -mt-2">Use at least 8 characters.</p>
+              <p className="text-[11px] text-ink-muted -mt-2">{PASSWORD_HINT}</p>
 
               {error && (
                 <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">

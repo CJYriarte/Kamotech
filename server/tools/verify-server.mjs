@@ -1,18 +1,16 @@
-// =====================================================================
-// verify-server.mjs
-// PANSUBOK ng TOTOONG server. Hindi ito gumagamit ng service-role key
-// at hindi ito direktang gumagalaw sa database. Ang ginagawa lang nito
-// ay mga request na magagawa rin ng totoong user.
-//
-// Paano patakbuhin (sa loob ng server folder, naka-ON ang server):
-//     node tools/verify-server.mjs
-//
-// Ang mga password ay itatanong sa terminal (hindi makikita habang
-// tina-type) at HINDI isinusulat kahit saan.
-//
-// Sa dulo: talahanayan ng PASS / FAIL at isang report file na ipapasa mo
-// kay Claude bilang EVIDENCE. (Walang password o token sa report.)
-// =====================================================================
+
+/* verify-server.mjs
+PANSUBOK ng TOTOONG server. Hindi ito gumagamit ng service-role key
+at hindi ito direktang gumagalaw sa database. Ang ginagawa lang nito
+ay mga request na magagawa rin ng totoong user.
+
+Paano patakbuhin sa loob ng server folder, naka-ON ang server
+node tools/verify-server.mjs
+
+Ang mga password ay itatanong sa terminal (hindi makikita habang
+tina-type) at HINDI isinusulat kahit saan.
+*/
+
 
 import 'dotenv/config';
 import fs from 'node:fs';
@@ -20,25 +18,21 @@ import readline from 'node:readline';
 import { randomBytes } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 
-
-// ---------------------------------------------------------------------
 // MGA SETTING
-// ---------------------------------------------------------------------
 
 // Address ng server na susubukan. Default ay ang local server.
 const SERVER = process.env.VERIFY_SERVER_URL || 'http://localhost:5000/api/v1';
 
-// Address ng Supabase (galing sa server/.env, pangalan lang ng variable ang gamit)
+// Address ng Supabase 
+// galing sa server/.env, pangalan lang ng variable ang gamit
 const SUPABASE_URL = process.env.SUPABASE_URL;
 
-// Website na PINAPAYAGAN sa CORS (dapat tugma sa CLIENT_URL ng server)
+// Website na allowed sa CORS, need tugma sa CLIENT_URL ng server
 const ALLOWED_ORIGIN = 'http://localhost:3000';
 
 
-// ---------------------------------------------------------------------
-// TANUNGAN SA TERMINAL
-// ---------------------------------------------------------------------
 
+// TANUNGAN SA TERMINAL
 // Tanong na kita ang sagot (email)
 function askVisible(question) {
   return new Promise(function (resolve) {
@@ -95,7 +89,7 @@ function askHidden(question) {
 }
 
 
-// Kunin ang value: una sa environment variable (pang-automation), kung wala, itanong
+// get the value: una sa environment variable (pang-automation), kung wala, itanong
 async function getValue(envName, question, hidden) {
   if (process.env[envName]) {
     return process.env[envName];
@@ -109,9 +103,8 @@ async function getValue(envName, question, hidden) {
 }
 
 
-// ---------------------------------------------------------------------
-// TALAAN NG RESULTA
-// ---------------------------------------------------------------------
+// Here will be the results
+
 
 const results = [];
 
@@ -135,14 +128,14 @@ function expectStatus(checklist, name, response, expectedStatus) {
   return ok;
 }
 
+/* 
+ Call the SERVER
 
-// ---------------------------------------------------------------------
-// TUMAWAG SA SERVER
-// ---------------------------------------------------------------------
-// token  = login token (kung meron)
-// body   = object na gagawing JSON
-// rawBody = text na ipapadala nang diretso (halimbawa, sirang JSON)
-// headers = dagdag na headers
+ token  = login token (kung meron)
+ body   = object na gagawing JSON
+ rawBody = text na ipapadala nang diretso (halimbawa, sirang JSON)
+ headers = dagdag na headers
+*/
 async function call(method, path, options) {
   const opts = options || {};
   const headers = Object.assign({}, opts.headers || {});
@@ -209,9 +202,9 @@ function maskEmail(email) {
 }
 
 
-// ---------------------------------------------------------------------
-// LOGIN SA SUPABASE (gamit ang public anon key)
-// ---------------------------------------------------------------------
+
+// LOGIN SA SUPABASE using public anon key
+
 let supabaseClient = null;
 
 async function loginAs(email, password) {
@@ -225,11 +218,11 @@ async function loginAs(email, password) {
 }
 
 
-// ---------------------------------------------------------------------
-// ANG MGA PAGSUBOK
-// ---------------------------------------------------------------------
 
-// ---- A: Pangunahing kalagayan ng server ----
+// Here ang mga test
+
+
+// A: Pangunahing kalagayan ng server
 async function testBasics() {
   console.log('\nA. Pangunahing kalagayan');
 
@@ -248,7 +241,7 @@ async function testBasics() {
 }
 
 
-// ---- B: Walang login ----
+// B: No login
 async function testNoLogin() {
   console.log('\nB. Walang login / maling token');
 
@@ -297,7 +290,7 @@ async function testCsr(token) {
   expectStatus('#15', 'CSR: POST /staff', await call('POST', '/staff', { token: token, body: { email: 'x@example.com', full_name: 'X', role: 'admin' } }), 403);
   expectStatus('#15', 'CSR: gawing admin ang sarili', await call('PATCH', '/staff/' + (me.json && me.json.user ? me.json.user.id : '11111111-1111-4111-8111-111111111111') + '/role', { token: token, body: { role: 'admin' } }), 403);
 
-  // Pinapayagan ang CSR sa AI Polish; walang description kaya 400 (hindi 403)
+  // Inaallow ang CSR sa AI Polish; walang description kaya 400 not 403
   expectStatus('#16', 'CSR: AI Polish (pinapayagan; walang description kaya 400)', await call('POST', '/ai/polish', { token: token, body: { description: '' } }), 400);
 }
 
@@ -535,7 +528,7 @@ async function main() {
     process.exit(1);
   }
 
-  // Mga kailangan: public anon key at 3 account
+  // Mga need: public anon key at 3 account
   console.log('\nKailangan: ang PUBLIC anon key (ito ang nasa client mo, hindi ang service-role key)');
   const anonKey = await getValue('VERIFY_ANON_KEY', 'Anon key (hidden): ', true);
 
@@ -563,7 +556,7 @@ async function main() {
     console.log('  Naka-login na.');
   }
 
-  // Pagsubok
+  // Test
   await testBasics();
   await testNoLogin();
   const customerId = await testCustomer(accounts.customer.token);
@@ -574,7 +567,7 @@ async function main() {
   await testCors();
   await testRateLimit(accounts.customer.token);
 
-  // ---- Buod ----
+  // ---- summary ----
   const passed = results.filter(function (r) { return r.ok; }).length;
   const failed = results.length - passed;
 

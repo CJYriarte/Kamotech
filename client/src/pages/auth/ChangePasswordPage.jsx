@@ -19,27 +19,19 @@ import Button from '../../components/common/Button';
 import PasswordInput from '../../components/common/PasswordInput';
 import logo from '../../assets/branding/logo.png';
 import bgStaffPortal from '../../assets/branding/bg-staff-portal.png';
+import { checkPasswordRule, PASSWORD_HINT } from '../../utils/passwordRules';
 
 
 
-// Pareho ng patakaran ng server (para mabilis ang mensahe sa screen)
-const MIN_LENGTH = 8;
-const MAX_LENGTH = 72;
-
-
-
-// Bumabalik ng mensahe ng problema, o '' kung okay ang password
+/*
+  Check the new password with the same rule as the server.
+  Returns a message about the problem, or '' when it is okay.
+*/
 function checkNewPassword(password, confirm) {
-  if (password.length < MIN_LENGTH) {
-    return 'Password must be at least ' + MIN_LENGTH + ' characters.';
-  }
+  const problem = checkPasswordRule(password);
 
-  if (password.length > MAX_LENGTH) {
-    return 'Password must be at most ' + MAX_LENGTH + ' characters.';
-  }
-
-  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) {
-    return 'Password must contain at least one letter and one number.';
+  if (problem !== '') {
+    return problem;
   }
 
   if (password !== confirm) {
@@ -153,7 +145,7 @@ export default function ChangePasswordPage() {
           />
 
           <p className="text-xs text-cyan-light">
-            At least {MIN_LENGTH} characters, with at least one letter and one number.
+            {PASSWORD_HINT}
           </p>
 
           {error && (

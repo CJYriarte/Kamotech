@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { MessageSquare, Send, Search, CheckCircle2, StickyNote, Clock, AlertCircle } from 'lucide-react';
+import { MessageSquare, Send, Search, CheckCircle2, StickyNote, Clock } from 'lucide-react';
 import { supabase } from '../../services/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
 import Button from '../../components/common/Button';
@@ -8,11 +8,20 @@ import { formatPeso, formatDate } from '../../utils/packageHelpers';
 
 
 
-// FOLLOW-UPS PAGE
-// Staff can follow up on inquiries that are not resolved yet.
-// Two kinds of notes:
-//   1. Message to customer  -> the customer is notified
-//   2. Internal note        -> only staff can see it
+/*
+  FOLLOW-UPS PAGE (UC-5.2)
+  Staff can follow up on two things:
+
+  1. Inquiries that are not resolved yet.
+     Two kinds of notes:
+       - Message to customer -> the customer is notified
+       - Internal note       -> only staff can see it
+
+  2. Bookings that are not fully paid yet (pending, overdue or rejected
+     installments). Staff save a follow-up note for each booking, for
+     example "Called the customer, will pay on Friday".
+     These notes go to the follow_up table. Only staff can read them.
+*/
 
 
 
@@ -106,8 +115,15 @@ export default function AdminFollowUpsPage() {
   const [saving, setSaving] = useState(false);
 
   // Unpaid bookings
-  const [overdue, setOverdue] = useState([]);
+  const [unpaidRows, setUnpaidRows] = useState([]);
   const [overdueLoading, setOverdueLoading] = useState(true);
+
+  // Follow-up notes of the bookings (from the follow_up table)
+  const [bookingNotes, setBookingNotes] = useState([]);
+  const [selectedBookingId, setSelectedBookingId] = useState(null);
+  const [bookingText, setBookingText] = useState('');
+  const [bookingSaving, setBookingSaving] = useState(false);
+  const [bookingNotice, setBookingNotice] = useState('');
 
 
 
@@ -118,7 +134,7 @@ export default function AdminFollowUpsPage() {
 
     const result = await supabase
       .from('inquiries')
-      .select('*, customer:profiles!inquiries_customer_id_fkey(full_name, contact_number)')
+      .select('id, customer_id, subject, message, status, urgency, assigned_to, source, created_at, last_activity_at, resolved_at, customer:profiles!inquiries_customer_id_fkey(full_name, contact_number)')
       .order('created_at', { ascending: true });
 
     if (result.error) {
@@ -135,7 +151,7 @@ export default function AdminFollowUpsPage() {
   async function loadMessages(inquiryId) {
     const result = await supabase
       .from('inquiry_messages')
-      .select('*, profiles(full_name)')
+      .select('id, inquiry_id, sender_id, message, is_follow_up, is_internal, created_at, profiles(full_name)')
       .eq('inquiry_id', inquiryId)
       .order('created_at', { ascending: true });
 
@@ -148,20 +164,87 @@ export default function AdminFollowUpsPage() {
 
 
 
-  async function loadOverdue() {
+  async function loadUnpaid() {
     setOverdueLoading(true);
 
     // This marks installments that passed their due date as "overdue"
     await supabase.rpc('mark_overdue_installments');
 
+    // Installments that still need payment: pending, overdue or rejected
     const result = await supabase
       .from('payment_installments')
-      .select('id, amount_due, due_date, installment_number, bookings(id, packages(title), customer:profiles!bookings_customer_id_fkey(full_name, contact_number))')
-      .eq('status', 'overdue')
+      .select('id, amount_due, due_date, installment_number, status, bookings(id, booking_status, packages(title), customer:profiles!bookings_customer_id_fkey(full_name, contact_number))')
+      .in('status', ['pending', 'overdue', 'rejected'])
       .order('due_date', { ascending: true });
 
-    setOverdue(result.data || []);
+    if (result.error) {
+      setError(result.error.message);
+      setUnpaidRows([]);
+      setOverdueLoading(false);
+      return;
+    }
+
+    const rows = result.data || [];
+    setUnpaidRows(rows);
+
+    // Load the follow-up notes of these bookings
+    const bookingIds = [];
+
+    rows.forEach(function (row) {
+      if (row.bookings && !bookingIds.includes(row.bookings.id)) {
+        bookingIds.push(row.bookings.id);
+      }
+    });
+
+    await loadBookingNotes(bookingIds);
+
     setOverdueLoading(false);
+  }
+
+
+
+  // Get the follow-up notes for a list of bookings, with the staff names
+  async function loadBookingNotes(bookingIds) {
+    if (bookingIds.length === 0) {
+      setBookingNotes([]);
+      return;
+    }
+
+    const notesResult = await supabase
+      .from('follow_up')
+      .select('id, booking_id, staff_id, message, created_at')
+      .in('booking_id', bookingIds)
+      .order('created_at', { ascending: true });
+
+    if (notesResult.error) {
+      setError(notesResult.error.message);
+      return;
+    }
+
+    const notes = notesResult.data || [];
+
+    // Get the names of the staff who wrote the notes
+    const staffIds = [];
+
+    notes.forEach(function (note) {
+      if (note.staff_id && !staffIds.includes(note.staff_id)) {
+        staffIds.push(note.staff_id);
+      }
+    });
+
+    let names = {};
+
+    if (staffIds.length > 0) {
+      const staffResult = await supabase.from('profiles').select('id, full_name').in('id', staffIds);
+
+      (staffResult.data || []).forEach(function (person) {
+        names[person.id] = person.full_name;
+      });
+    }
+
+    setBookingNotes(notes.map(function (note) {
+      return { ...note, staffName: names[note.staff_id] || 'Staff' };
+    }));
   }
 
 
@@ -169,7 +252,7 @@ export default function AdminFollowUpsPage() {
   // Runs once when the page opens
   useEffect(() => {
     loadInquiries();
-    loadOverdue();
+    loadUnpaid();
   }, []);
 
 
@@ -247,6 +330,55 @@ export default function AdminFollowUpsPage() {
   });
 
   const isResolved = selected ? selected.status === 'resolved' : false;
+
+
+
+  // Group the unpaid installments by booking (one card for each booking)
+  const bookingMap = {};
+
+  unpaidRows.forEach(function (row) {
+    const booking = row.bookings;
+
+    // Skip cancelled bookings. They do not need a payment follow-up.
+    if (!booking || booking.booking_status === 'cancelled') return;
+
+    let group = bookingMap[booking.id];
+
+    if (!group) {
+      group = {
+        bookingId: booking.id,
+        customerName: booking.customer ? booking.customer.full_name : 'Unknown',
+        contactNumber: booking.customer ? booking.customer.contact_number : '',
+        packageTitle: booking.packages ? booking.packages.title : '',
+        totalDue: 0,
+        count: 0,
+        overdueCount: 0,
+        oldestDue: row.due_date,
+      };
+      bookingMap[booking.id] = group;
+    }
+
+    group.totalDue = group.totalDue + Number(row.amount_due || 0);
+    group.count = group.count + 1;
+    if (row.status === 'overdue') group.overdueCount = group.overdueCount + 1;
+    if (row.due_date < group.oldestDue) group.oldestDue = row.due_date;
+  });
+
+  // Overdue first, then the one that is waiting the longest
+  const bookingGroups = Object.values(bookingMap).sort(function (a, b) {
+    if ((a.overdueCount > 0) !== (b.overdueCount > 0)) {
+      return a.overdueCount > 0 ? -1 : 1;
+    }
+    return a.oldestDue < b.oldestDue ? -1 : 1;
+  });
+
+  const selectedBooking = bookingGroups.find(function (g) {
+    return g.bookingId === selectedBookingId;
+  });
+
+  const selectedBookingNotes = bookingNotes.filter(function (note) {
+    return note.booking_id === selectedBookingId;
+  });
 
 
 
@@ -352,6 +484,45 @@ export default function AdminFollowUpsPage() {
 
 
 
+  // Save a follow-up note for the selected booking
+  async function saveBookingNote() {
+    if (!bookingText.trim() || !selectedBooking) return;
+
+    setBookingSaving(true);
+    setError('');
+    setBookingNotice('');
+
+    const result = await supabase.from('follow_up').insert({
+      booking_id: selectedBooking.bookingId,
+      staff_id: user.id,
+      message: bookingText.trim(),
+      is_internal_note: false,
+    });
+
+    setBookingSaving(false);
+
+    if (result.error) {
+      setError(result.error.message);
+      return;
+    }
+
+    setBookingText('');
+    setBookingNotice('Follow-up note saved. Only staff can see it.');
+
+    const bookingIds = Object.keys(bookingMap);
+    loadBookingNotes(bookingIds);
+  }
+
+
+
+  function selectBooking(id) {
+    setSelectedBookingId(id);
+    setBookingText('');
+    setBookingNotice('');
+  }
+
+
+
   function selectInquiry(id) {
     setSelectedId(id);
     setNotice('');
@@ -385,7 +556,7 @@ export default function AdminFollowUpsPage() {
           onClick={() => setTab('bookings')}
           className={'px-4 py-2 rounded-lg text-sm font-semibold ' + (tab === 'bookings' ? 'bg-sky-primary text-white' : 'bg-white border border-cyan-pale text-ink-secondary hover:border-sky-primary')}
         >
-          Unpaid bookings ({overdue.length})
+          Unpaid bookings ({bookingGroups.length})
         </button>
       </div>
 
@@ -661,68 +832,143 @@ export default function AdminFollowUpsPage() {
 
       {/* ================= UNPAID BOOKINGS TAB ================= */}
       {tab === 'bookings' && (
-        <div className="space-y-3">
+        <div className="flex-1 flex flex-col lg:flex-row gap-4 min-h-0">
 
-          <div className="flex items-start gap-2 text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
-            <AlertCircle className="w-4 h-4 mt-0.5 shrink-0" />
-            <span>
-              These bookings have an installment past its due date. For now you can see who to contact and open the booking.
-              Saving follow-up notes on a booking needs a new database table (planned with the ERD update).
-            </span>
+          {/* ----- Left side: bookings that are not fully paid ----- */}
+          <div className="lg:w-96 bg-white border border-cyan-pale rounded-xl shadow-soft flex flex-col max-h-[75vh]">
+
+            <div className="p-3 border-b border-cyan-pale">
+              <p className="text-xs text-ink-secondary">
+                Bookings with a pending, overdue or rejected installment. The oldest overdue comes first.
+              </p>
+            </div>
+
+            <div className="flex-1 overflow-y-auto">
+
+              {overdueLoading && <p className="p-4 text-sm text-ink-secondary">Loading…</p>}
+
+              {!overdueLoading && bookingGroups.length === 0 && (
+                <p className="p-4 text-sm text-ink-secondary">No bookings need a payment follow-up right now.</p>
+              )}
+
+              {!overdueLoading && bookingGroups.map((group) => {
+                const days = daysOverdue(group.oldestDue);
+
+                return (
+                  <button
+                    key={group.bookingId}
+                    onClick={() => selectBooking(group.bookingId)}
+                    className={'w-full text-left px-4 py-3 border-b border-cyan-pale hover:bg-cloud-50 transition-colors ' + (selectedBookingId === group.bookingId ? 'bg-sky-50 border-l-4 border-l-sky-primary' : '')}
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <p className="text-sm font-semibold text-navy-main">{group.customerName || 'Unknown'}</p>
+
+                      {group.overdueCount > 0 ? (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700 shrink-0">
+                          Overdue {days} {days === 1 ? 'day' : 'days'}
+                        </span>
+                      ) : (
+                        <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-700 shrink-0">
+                          Not paid yet
+                        </span>
+                      )}
+                    </div>
+
+                    <p className="text-xs text-ink-secondary mt-0.5">{group.packageTitle || '—'}</p>
+
+                    <p className="text-xs text-ink-muted mt-1">
+                      {group.count} {group.count === 1 ? 'installment' : 'installments'} • {formatPeso(group.totalDue)} • oldest due {formatDate(group.oldestDue)}
+                    </p>
+                  </button>
+                );
+              })}
+
+            </div>
           </div>
 
-          <div className="bg-white rounded-xl border border-cyan-pale shadow-soft overflow-x-auto">
 
-            {overdueLoading && <p className="p-6 text-sm text-ink-secondary">Loading…</p>}
 
-            {!overdueLoading && overdue.length === 0 && (
-              <p className="p-6 text-sm text-ink-secondary">No bookings need a payment follow-up right now.</p>
+          {/* ----- Right side: follow-up notes of the booking ----- */}
+          <div className="flex-1 bg-white border border-cyan-pale rounded-xl shadow-soft flex flex-col overflow-hidden min-h-[420px] max-h-[75vh]">
+
+            {!selectedBooking && (
+              <div className="flex-1 flex items-center justify-center text-ink-muted text-sm p-6">
+                <div className="text-center">
+                  <MessageSquare className="w-8 h-8 mx-auto mb-2 text-cyan-pale" />
+                  Select a booking to see its follow-up notes and add one.
+                </div>
+              </div>
             )}
 
-            {!overdueLoading && overdue.length > 0 && (
-              <table className="w-full text-sm">
-                <thead className="bg-cloud-100 text-ink-secondary text-left">
-                  <tr>
-                    <th className="px-4 py-3 font-medium">Customer</th>
-                    <th className="px-4 py-3 font-medium">Package</th>
-                    <th className="px-4 py-3 font-medium">Installment</th>
-                    <th className="px-4 py-3 font-medium">Amount due</th>
-                    <th className="px-4 py-3 font-medium">Due date</th>
-                    <th className="px-4 py-3 font-medium">Overdue</th>
-                    <th className="px-4 py-3 font-medium"></th>
-                  </tr>
-                </thead>
+            {selectedBooking && (
+              <>
+                <div className="p-5 border-b border-cyan-pale">
+                  <div className="flex flex-wrap items-start justify-between gap-3">
+                    <div>
+                      <h2 className="font-bold text-navy-main">{selectedBooking.customerName || 'Unknown'}</h2>
 
-                <tbody className="divide-y divide-cyan-pale">
-                  {overdue.map((row) => {
-                    const booking = row.bookings || {};
-                    const customer = booking.customer || {};
-                    const packageInfo = booking.packages || {};
-                    const days = daysOverdue(row.due_date);
+                      <p className="text-xs text-ink-muted">
+                        {selectedBooking.contactNumber ? selectedBooking.contactNumber : 'No contact number'}
+                        {selectedBooking.packageTitle ? ' • ' + selectedBooking.packageTitle : ''}
+                      </p>
 
-                    return (
-                      <tr key={row.id}>
-                        <td className="px-4 py-3">
-                          <p className="font-medium text-navy-main">{customer.full_name || '—'}</p>
-                          <p className="text-xs text-ink-muted">{customer.contact_number || 'No contact number'}</p>
-                        </td>
-                        <td className="px-4 py-3 text-ink-secondary">{packageInfo.title || '—'}</td>
-                        <td className="px-4 py-3 text-ink-secondary">#{row.installment_number}</td>
-                        <td className="px-4 py-3 font-semibold text-navy-main">{formatPeso(row.amount_due)}</td>
-                        <td className="px-4 py-3 text-ink-secondary">{formatDate(row.due_date)}</td>
-                        <td className="px-4 py-3">
-                          <span className="text-xs font-semibold px-2 py-1 rounded-full bg-rose-100 text-rose-700">
-                            {days} {days === 1 ? 'day' : 'days'}
-                          </span>
-                        </td>
-                        <td className="px-4 py-3 text-right">
-                          <Link to="/admin/bookings" className="text-xs font-semibold text-sky-primary hover:underline">Open Booking Tracking</Link>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
+                      <p className="text-sm text-ink-primary mt-1">
+                        Amount not yet paid: <span className="font-semibold">{formatPeso(selectedBooking.totalDue)}</span>
+                      </p>
+                    </div>
+
+                    <Link to="/admin/bookings" className="text-xs font-semibold text-sky-primary hover:underline">
+                      Open Booking Tracking
+                    </Link>
+                  </div>
+                </div>
+
+
+
+                <div className="flex-1 overflow-y-auto p-5 space-y-3">
+
+                  {selectedBookingNotes.length === 0 && (
+                    <p className="text-sm text-ink-muted">No follow-up notes for this booking yet.</p>
+                  )}
+
+                  {selectedBookingNotes.map((note) => (
+                    <div key={note.id} className="bg-cloud-50 border border-cyan-pale rounded-xl px-4 py-3">
+                      <p className="text-sm text-navy-main whitespace-pre-line">{note.message}</p>
+                      <p className="text-[10px] text-ink-muted mt-1">
+                        {note.staffName} • {formatDateTime(note.created_at)}
+                      </p>
+                    </div>
+                  ))}
+
+                </div>
+
+
+
+                <div className="p-4 border-t border-cyan-pale space-y-3">
+
+                  {bookingNotice && (
+                    <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">{bookingNotice}</p>
+                  )}
+
+                  <textarea
+                    value={bookingText}
+                    onChange={(e) => setBookingText(e.target.value)}
+                    rows={3}
+                    disabled={bookingSaving}
+                    placeholder="Write what you did, for example: Called the customer, will pay on Friday."
+                    className="w-full px-4 py-3 rounded-xl bg-cloud-50 border border-cyan-pale text-sm text-navy-main placeholder-ink-muted focus:outline-none focus:ring-2 focus:ring-sky-primary disabled:opacity-60"
+                  />
+
+                  <div className="flex items-center justify-between gap-3">
+                    <p className="text-[11px] text-ink-muted">Only staff can see this note. The customer is not notified.</p>
+
+                    <Button onClick={saveBookingNote} loading={bookingSaving} disabled={!bookingText.trim()}>
+                      <Send className="w-4 h-4 mr-1.5 inline" /> Save note
+                    </Button>
+                  </div>
+
+                </div>
+              </>
             )}
 
           </div>

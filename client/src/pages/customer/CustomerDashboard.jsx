@@ -8,6 +8,7 @@ import AskQuestionModal from '../../components/customer/AskQuestionModal';
 import InquiryThreadModal from '../../components/customer/InquiryThreadModal';
 import PackageCard from '../../components/customer/PackageCard';
 import ReceiptModal from '../../components/common/ReceiptModal';
+import InvoiceModal from '../../components/common/InvoiceModal';
 import Button from '../../components/common/Button';
 import { formatPeso, formatDate, localToday, getImages } from '../../utils/packageHelpers';
 
@@ -82,6 +83,7 @@ export default function CustomerDashboard() {
   const [cancelling, setCancelling] = useState(false);
   const [cancelError, setCancelError] = useState('');
   const [receiptPaymentId, setReceiptPaymentId] = useState(null);
+  const [invoiceBookingId, setInvoiceBookingId] = useState(null);
   const [notice, setNotice] = useState(location.state?.notice || '');
   // Id ng inquiry na dapat buksan pagdating mula sa bell (null = wala)
   const [openInquiryId, setOpenInquiryId] = useState(null);
@@ -526,6 +528,8 @@ export default function CustomerDashboard() {
                             </Link>
                           )}
 
+                          <Button size="sm" variant="secondary" onClick={() => setInvoiceBookingId(booking.id)}>View invoice</Button>
+
                           {canChange(booking) && (
                             <Button size="sm" variant="secondary" onClick={() => navigate(`/bookings/${booking.id}/edit`)}>Edit details</Button>
                           )}
@@ -717,6 +721,7 @@ export default function CustomerDashboard() {
 
 
       <ReceiptModal paymentId={receiptPaymentId} onClose={() => setReceiptPaymentId(null)} />
+      <InvoiceModal bookingId={invoiceBookingId} onClose={() => setInvoiceBookingId(null)} />
 
 
 

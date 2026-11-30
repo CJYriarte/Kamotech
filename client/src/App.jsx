@@ -22,6 +22,8 @@ import AdminPromotionsPage from './pages/admin/AdminPromotionsPage';
 import AdminPromotionFormPage from './pages/admin/AdminPromotionFormPage';
 import AdminInquiriesPage from './pages/admin/AdminInquiriesPage';
 import AdminFollowUpsPage from './pages/admin/AdminFollowUpsPage';
+import AdminReportsPage from './pages/admin/AdminReportsPage';
+import CustomerAccountsPage from './pages/admin/CustomerAccountsPage';
 import ManageStaffPage from './pages/admin/ManageStaffPage';
 import MyToursPage from './pages/admin/MyToursPage';
 import LoginPage from './pages/auth/LoginPage';
@@ -112,9 +114,11 @@ export default function App() {
               <Route path="/admin/promotions/:id/edit" element={<AdminPromotionFormPage />} />
               <Route path="/admin/inquiries" element={<AdminInquiriesPage />} />
               <Route path="/admin/follow-ups" element={<AdminFollowUpsPage />} />
+              <Route path="/admin/reports" element={<AdminReportsPage />} />
               <Route path="/admin/my-tours" element={<MyToursPage />} />
               <Route element={<ProtectedRoute allowedRoles={['admin']} />}>
                 <Route path="/admin/staff" element={<ManageStaffPage />} />
+                <Route path="/admin/customers" element={<CustomerAccountsPage />} />
               </Route>
               <Route path="/admin/profile" element={<ProfileSettingsPage />} />
             </Route>

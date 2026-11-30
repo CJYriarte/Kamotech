@@ -26,6 +26,7 @@ export default function AdminSidebar() {
     { label: 'Booking Tracking', path: '/admin/bookings', icon: '📋' },
     { label: 'Inquiries (Gemini)', path: '/admin/inquiries', icon: '💬' },
     { label: 'Follow-Ups', path: '/admin/follow-ups', icon: '📌' },
+    { label: 'Reports', path: '/admin/reports', icon: '📈' },
     { label: 'Manage Staff', path: '/admin/staff', icon: '👥', roles: ['admin'] },
     { label: 'Customer Accounts', path: '/admin/customers', icon: '🙋', roles: ['admin'] },
     { label: 'My Tours', path: '/admin/my-tours', icon: '🧭' },
@@ -43,7 +44,7 @@ export default function AdminSidebar() {
     location.pathname === path || location.pathname.startsWith(`${path}/`);
 
   return (
-    <aside className="w-64 bg-navy-main text-white min-h-screen p-4 flex flex-col justify-between">
+    <aside className="w-64 bg-navy-main text-white min-h-screen p-4 flex flex-col justify-between print:hidden">
 
       <div>
         <div className="flex items-center gap-2 mb-8 px-2">

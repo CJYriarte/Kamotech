@@ -3,9 +3,25 @@ import { ChevronDown, ChevronUp, Search, Calendar, Users } from 'lucide-react';
 import { supabase } from '../../services/supabaseClient';
 import Button from '../../components/common/Button';
 import ReceiptModal from '../../components/common/ReceiptModal';
+import InvoiceModal from '../../components/common/InvoiceModal';
 import { formatPeso, formatDate } from '../../utils/packageHelpers';
 import { METHOD_LABELS } from '../../utils/paymentAccounts';
 import { TOUR_GUIDES_ENABLED } from '../../utils/features';
+
+
+
+/*
+  Hide most of a passport or ID number on the screen.
+  Example: P1234821 becomes P•••••21 (only the first and last 2 are shown).
+  Staff do not need the full number to track a booking.
+*/
+function maskNumber(value) {
+  const text = String(value || '');
+
+  if (text.length <= 4) return '••••';
+
+  return text.slice(0, 1) + '•'.repeat(text.length - 3) + text.slice(-2);
+}
 
 
 
@@ -87,6 +103,7 @@ export default function AdminBookingsPage() {
   const [detail, setDetail] = useState({ installments: [], payments: [] });
 
   const [receiptId, setReceiptId] = useState(null);
+  const [invoiceBookingId, setInvoiceBookingId] = useState(null);
   const [rejectTarget, setRejectTarget] = useState(null);
   const [rejectReason, setRejectReason] = useState('');
   const [recordTarget, setRecordTarget] = useState(null);
@@ -567,9 +584,13 @@ export default function AdminBookingsPage() {
 
 
 
-                  <Button size="sm" variant={s?.submitted > 0 ? 'primary' : 'secondary'} onClick={() => toggleExpand(b.id)}>
-                    {open ? <>Hide <ChevronUp className="w-3.5 h-3.5" /></> : <>Payments <ChevronDown className="w-3.5 h-3.5" /></>}
-                  </Button>
+                  <div className="flex flex-col gap-2">
+                    <Button size="sm" variant={s?.submitted > 0 ? 'primary' : 'secondary'} onClick={() => toggleExpand(b.id)}>
+                      {open ? <>Hide <ChevronUp className="w-3.5 h-3.5" /></> : <>Payments <ChevronDown className="w-3.5 h-3.5" /></>}
+                    </Button>
+
+                    <Button size="sm" variant="secondary" onClick={() => setInvoiceBookingId(b.id)}>Invoice</Button>
+                  </div>
 
                 </div>
 
@@ -581,7 +602,7 @@ export default function AdminBookingsPage() {
                     {(travelers.some((t) => t.full_name) || b.special_requests || Number(b.discount_amount) > 0) && (
                       <div className="text-xs text-ink-secondary space-y-1">
                         {travelers.map((t, i) => (
-                          <p key={i}>{i + 1}. {t.full_name || '—'}{t.passport_number ? ` · Passport ${t.passport_number}` : ''}</p>
+                          <p key={i}>{i + 1}. {t.full_name || '—'}{t.passport_number ? ` · Passport ${maskNumber(t.passport_number)}` : ''}</p>
                         ))}
                         {b.special_requests && <p><span className="font-semibold">Special requests:</span> {b.special_requests}</p>}
                         {Number(b.discount_amount) > 0 && <p>Promo discount: {formatPeso(b.discount_amount)}</p>}
@@ -676,6 +697,7 @@ export default function AdminBookingsPage() {
 
 
       <ReceiptModal paymentId={receiptId} onClose={() => setReceiptId(null)} />
+      <InvoiceModal bookingId={invoiceBookingId} onClose={() => setInvoiceBookingId(null)} />
 
 
 

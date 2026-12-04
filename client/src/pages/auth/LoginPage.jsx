@@ -8,6 +8,8 @@ import { COUNTRY_CODES } from '../../utils/countryCodes';
 import logo from '../../assets/branding/logo.png';
 import bgLogin from '../../assets/branding/bg-login.png';
 import { checkPasswordRule, PASSWORD_HINT } from '../../utils/passwordRules';
+import { checkNameParts, cleanName } from '../../utils/nameRules';
+import { PRIVACY_POLICY_VERSION } from '../../utils/privacy';
 
 
 
@@ -47,8 +49,9 @@ const checkPhone = (countryCode, rawNumber) => {
 export default function LoginPage() {
   const [mode, setMode] = useState('login');
   const [form, setForm] = useState({
-    email: '', password: '', confirmPassword: '', fullName: '', countryCode: '+63', phone: '',
+    email: '', password: '', confirmPassword: '', firstName: '', middleName: '', lastName: '', countryCode: '+63', phone: '',
   });
+  const [privacyAccepted, setPrivacyAccepted] = useState(false);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -75,8 +78,11 @@ export default function LoginPage() {
     setError('');
 
     if (mode === 'signup') {
-      if (form.fullName.trim().length < 2) {
-        setError('Please enter your full name.');
+      /* First name and last name are required. Middle name is optional. */
+      const nameProblem = checkNameParts(form.firstName, form.middleName, form.lastName);
+
+      if (nameProblem) {
+        setError(nameProblem);
         return;
       }
 
@@ -99,6 +105,12 @@ export default function LoginPage() {
         setError('Passwords do not match.');
         return;
       }
+
+      /* The person must agree to the Privacy Policy (Data Privacy Act) */
+      if (!privacyAccepted) {
+        setError('Please agree to the Privacy Policy to create your account.');
+        return;
+      }
     }
 
     setLoading(true);
@@ -110,8 +122,11 @@ export default function LoginPage() {
         await signUp(
           form.email,
           form.password,
-          form.fullName.trim(),
-          buildContactNumber(form.countryCode, form.phone)
+          cleanName(form.firstName),
+          cleanName(form.middleName),
+          cleanName(form.lastName),
+          buildContactNumber(form.countryCode, form.phone),
+          PRIVACY_POLICY_VERSION
         );
       }
 
@@ -228,11 +243,36 @@ export default function LoginPage() {
                 <div className="relative">
                   <User className="absolute left-3 top-3.5 w-4 h-4 text-ink-muted" />
                   <input
-                    name="fullName" required placeholder="Full Name" autoComplete="name"
-                    value={form.fullName} onChange={handleChange}
+                    name="firstName" required placeholder="First Name" autoComplete="given-name"
+                    maxLength={50}
+                    value={form.firstName} onChange={handleChange}
                     className={inputClass}
                   />
                 </div>
+
+                <div className="relative">
+                  <User className="absolute left-3 top-3.5 w-4 h-4 text-ink-muted" />
+                  <input
+                    name="middleName" placeholder="Middle Name (optional)" autoComplete="additional-name"
+                    maxLength={50}
+                    value={form.middleName} onChange={handleChange}
+                    className={inputClass}
+                  />
+                </div>
+
+                <div className="relative">
+                  <User className="absolute left-3 top-3.5 w-4 h-4 text-ink-muted" />
+                  <input
+                    name="lastName" required placeholder="Last Name" autoComplete="family-name"
+                    maxLength={50}
+                    value={form.lastName} onChange={handleChange}
+                    className={inputClass}
+                  />
+                </div>
+
+                <p className="text-[11px] text-ink-muted -mt-2">
+                  Leave the middle name empty if you do not have one.
+                </p>
 
                 <div>
                   <div className="flex gap-2">
@@ -297,6 +337,23 @@ export default function LoginPage() {
                 />
 
                 <p className="text-[11px] text-ink-muted -mt-2">{PASSWORD_HINT}</p>
+
+                <label className="flex items-start gap-2 text-xs text-ink-secondary cursor-pointer">
+                  <input
+                    type="checkbox"
+                    name="privacyAccepted"
+                    checked={privacyAccepted}
+                    onChange={(e) => setPrivacyAccepted(e.target.checked)}
+                    className="mt-0.5"
+                  />
+                  <span>
+                    I have read and I agree to the{' '}
+                    <Link to="/privacy" target="_blank" className="text-sky-primary font-medium hover:underline">
+                      Privacy Policy
+                    </Link>
+                    . I understand how my personal information is used.
+                  </span>
+                </label>
               </>
             )}
 
@@ -318,6 +375,16 @@ export default function LoginPage() {
               {mode === 'login' ? 'Log In' : 'Create Account'}
             </Button>
 
+            {mode === 'login' && (
+              <p className="text-[11px] text-ink-muted text-center">
+                By logging in, you agree to our{' '}
+                <Link to="/privacy" target="_blank" className="text-sky-primary hover:underline">
+                  Privacy Policy
+                </Link>
+                .
+              </p>
+            )}
+
           </form>
 
 
@@ -331,6 +398,14 @@ export default function LoginPage() {
           <Button type="button" variant="neutral" size="lg" onClick={handleGoogle} className="w-full">
             Continue with Google
           </Button>
+
+          <p className="text-[11px] text-ink-muted text-center mt-2">
+            By continuing with Google, you agree to our{' '}
+            <Link to="/privacy" target="_blank" className="text-sky-primary hover:underline">
+              Privacy Policy
+            </Link>
+            .
+          </p>
 
           <p className="text-center text-xs text-ink-muted mt-8">
             Staff member?{' '}

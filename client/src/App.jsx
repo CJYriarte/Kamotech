@@ -5,6 +5,8 @@ import { CurrencyProvider } from './context/CurrencyContext';
 import Navbar from './components/common/Navbar';
 import ProtectedRoute from './components/common/ProtectedRoute';
 import SkyBotLauncher from './components/common/SkyBotLauncher';
+import SiteFooter from './components/common/SiteFooter';
+import PrivacyConsentGate from './components/common/PrivacyConsentGate';
 import ExplorePage from './pages/customer/ExplorePage';
 import PackageLandingPage from './pages/customer/PackageLandingPage';
 import PayInstallmentPage from './pages/customer/PayInstallmentPage';
@@ -32,6 +34,7 @@ import ForgotPasswordPage from './pages/auth/ForgotPasswordPage';
 import ResetPasswordPage from './pages/auth/ResetPasswordPage';
 import ChangePasswordPage from './pages/auth/ChangePasswordPage';
 import ProfileSettingsPage from './pages/common/ProfileSettingsPage';
+import PrivacyPolicyPage from './pages/common/PrivacyPolicyPage';
 
 
 
@@ -47,12 +50,14 @@ function CustomerLayout() {
   const fullWidth = pathname === '/' || pathname === '/packages' || pathname.startsWith('/packages/');
 
   return (
-    <div className={`min-h-screen ${fullWidth ? 'bg-white' : 'bg-gray-50'}`}>
+    <div className={`min-h-screen flex flex-col ${fullWidth ? 'bg-white' : 'bg-gray-50'}`}>
       <Navbar />
-      <main className={fullWidth ? '' : 'container mx-auto px-4 py-6'}>
+      <main className={`flex-1 ${fullWidth ? '' : 'container mx-auto px-4 py-6'}`}>
         <Outlet />
       </main>
+      <SiteFooter />
       <SkyBotLauncher />
+      <PrivacyConsentGate />
     </div>
   );
 }
@@ -84,6 +89,7 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/change-password" element={<ChangePasswordPage />} />
+          <Route path="/privacy" element={<PrivacyPolicyPage />} />
 
           <Route element={<CustomerLayout />}>
             <Route path="/" element={<ExplorePage />} />

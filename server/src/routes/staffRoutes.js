@@ -1,16 +1,16 @@
-// =====================================================================
-// staffRoutes.js
-// Pag-manage ng STAFF accounts (csr at admin). ADMIN LANG ang pwede.
-// Ang bawat route ay dumadaan sa:
-//   verifyJwt -> requireRole(['admin']) -> limiter
-// kaya hindi makakapasok ang walang login, customer, o CSR.
-//
-//   GET   /api/v1/staff                  listahan ng staff
-//   POST  /api/v1/staff                  gumawa ng bagong staff
-//   PATCH /api/v1/staff/:id/role         palitan ang role
-//   PATCH /api/v1/staff/:id/active       i-activate / i-deactivate
-//   POST  /api/v1/staff/:id/reset-password   bagong temporary password
-// =====================================================================
+/*
+  staffRoutes.js
+  Managing STAFF accounts (csr and admin). ONLY THE ADMIN can do this.
+  Every route goes through:
+    verifyJwt -> requireRole(['admin']) -> limiter
+  so nobody without a login, no customer and no CSR can get in.
+
+    GET   /api/v1/staff                      list of staff
+    POST  /api/v1/staff                      create a new staff
+    PATCH /api/v1/staff/:id/role             change the role
+    PATCH /api/v1/staff/:id/active           activate / deactivate
+    POST  /api/v1/staff/:id/reset-password   new temporary password
+*/
 
 import express from 'express';
 import { supabaseAdmin } from '../config/supabase.js';
@@ -28,15 +28,15 @@ import { generateTempPassword } from '../utils/passwords.js';
 
 const router = express.Router();
 
-// Lahat ng route sa file na ito: admin lang
+// All routes in this file: admin only
 router.use(verifyJwt, requireRole(ADMIN_ONLY), staffAdminLimiter);
 
 
-// ---------------------------------------------------------------------
-// Tulong na function: kunin ang staff na may ganitong id.
-// Bumabalik ng { staff } kung okay, o { problem } kung may mali.
-// "Staff" lang ang tinatanggap; bawal galawin ang customer dito.
-// ---------------------------------------------------------------------
+/*
+  Helper function: get the staff that has this id.
+  Returns { staff } if it is okay, or { problem } if something is wrong.
+  Only "staff" is accepted; a customer must not be touched here.
+*/
 async function findStaffMember(id) {
   if (!isUuid(id)) {
     return { problem: { status: 400, message: 'Invalid staff id' } };
@@ -61,10 +61,10 @@ async function findStaffMember(id) {
 }
 
 
-// ---------------------------------------------------------------------
-// Ilan ang ACTIVE na admin ngayon? Para hindi mawalan ng admin ang system.
-// Bumabalik ng number, o -1 kung nagka-error.
-// ---------------------------------------------------------------------
+/*
+  How many ACTIVE admins are there now? So the system never has no admin.
+  Returns a number, or -1 if there was an error.
+*/
 async function countActiveAdmins() {
   const { count, error } = await supabaseAdmin
     .from('profiles')
@@ -81,9 +81,7 @@ async function countActiveAdmins() {
 }
 
 
-// ---------------------------------------------------------------------
-// GET /  -> listahan ng lahat ng staff
-// ---------------------------------------------------------------------
+// GET /  -> list of all staff
 router.get('/', async function (req, res) {
   const { data, error } = await supabaseAdmin
     .from('profiles')
@@ -100,14 +98,14 @@ router.get('/', async function (req, res) {
 });
 
 
-// ---------------------------------------------------------------------
-// POST /  -> gumawa ng bagong staff account
-// Body: { email, full_name, role, contact_number?, password? }
-//  - Kung walang "password", ang SERVER ang gagawa ng random temporary
-//    password at ipapakita sa admin ISANG BESES lang.
-//  - Palaging naka-"must_change_password" ang bagong staff, kaya
-//    SILA LANG ang makakaalam ng huling password nila.
-// ---------------------------------------------------------------------
+/*
+  POST /  -> create a new staff account
+  Body: { email, full_name, role, contact_number?, password? }
+   - If there is no "password", the SERVER makes a random temporary
+     password and shows it to the admin only ONE TIME.
+   - A new staff always has "must_change_password", so ONLY THEY
+     will know their final password.
+*/
 router.post('/', async function (req, res) {
   const body = req.body || {};
 
@@ -128,7 +126,7 @@ router.post('/', async function (req, res) {
     return res.status(400).json({ error: 'Invalid role. Allowed: ' + STAFF_ROLES.join(', ') });
   }
 
-  // ---- Password: galing sa admin (kung binigay) o gawa ng server ----
+  // ---- Password: from the admin (if given) or made by the server ----
   let temporaryPassword = '';
   let generated = false;
 
@@ -146,9 +144,11 @@ router.post('/', async function (req, res) {
   }
 
   try {
-    // ---- Hakbang 1: gumawa ng login account sa Supabase Auth ----
-    // Ang "user_metadata" ay binabasa ng signup trigger para mabuo ang profile.
-    // Ilalagay lang natin ang contact_number kung may binigay.
+    /*
+      ---- Step 1: create the login account in Supabase Auth ----
+      "user_metadata" is read by the signup trigger to build the profile.
+      We add contact_number only if one was given.
+    */
     const metadata = { full_name: body.full_name.trim() };
 
     if (body.contact_number) {
@@ -158,7 +158,7 @@ router.post('/', async function (req, res) {
     const { data: created, error: createError } = await supabaseAdmin.auth.admin.createUser({
       email: body.email.trim(),
       password: temporaryPassword,
-      email_confirm: true, // admin ang gumawa, kaya hindi na kailangan ng verification email
+      email_confirm: true, // the admin made it, so no verification email is needed
       user_metadata: metadata,
     });
 
@@ -169,9 +169,11 @@ router.post('/', async function (req, res) {
 
     const newUserId = created.user.id;
 
-    // ---- Hakbang 2: itakda ang tunay na role at ang "palitan ang password" ----
-    // (customer ang default ng signup trigger; ang service role lang ang
-    // pwedeng magpalit nito, kaya dito natin ginagawa)
+    /*
+      ---- Step 2: set the real role and "must change password" ----
+      (the signup trigger makes everyone a customer; only the service role
+      can change that, so we do it here)
+    */
     const { error: updateError } = await supabaseAdmin
       .from('profiles')
       .update({ role: body.role, must_change_password: true, is_active: true })
@@ -180,12 +182,14 @@ router.post('/', async function (req, res) {
     if (updateError) {
       console.error('[staff] role assignment failed:', updateError.message);
 
-      // Burahin ang kalahating-nagawang account para walang "customer"
-      // na aksidenteng naiwan na dapat sana ay staff.
+      /*
+        Delete the half-created account, so no "customer" is left by
+        accident when it should be a staff.
+      */
       const { error: cleanupError } = await supabaseAdmin.auth.admin.deleteUser(newUserId);
 
       if (cleanupError) {
-        // Hindi nabura: itala para maayos ng developer, at sabihan ang admin
+        // Could not delete it: write it in the log so the developer can fix it, and tell the admin
         console.error('[staff] cleanup failed for ' + newUserId + ':', cleanupError.message);
         return res.status(500).json({ error: 'Could not finish creating the account, and the half-created account could not be removed. Please check the user list.' });
       }
@@ -207,10 +211,10 @@ router.post('/', async function (req, res) {
 });
 
 
-// ---------------------------------------------------------------------
-// PATCH /:id/role  -> palitan ang role ng staff (csr <-> admin)
-// Body: { role }
-// ---------------------------------------------------------------------
+/*
+  PATCH /:id/role  -> change the role of a staff (csr <-> admin)
+  Body: { role }
+*/
 router.patch('/:id/role', async function (req, res) {
   const newRole = req.body ? req.body.role : undefined;
 
@@ -218,7 +222,7 @@ router.patch('/:id/role', async function (req, res) {
     return res.status(400).json({ error: 'Invalid role. Allowed: ' + STAFF_ROLES.join(', ') });
   }
 
-  // Bawal palitan ang sarili mong role
+  // Not allowed to change your own role
   if (req.params.id === req.user.id) {
     return res.status(400).json({ error: 'You cannot change your own role' });
   }
@@ -229,7 +233,7 @@ router.patch('/:id/role', async function (req, res) {
     return res.status(found.problem.status).json({ error: found.problem.message });
   }
 
-  // Kapag ang ibababa ay admin, siguraduhing may matitira pang ibang admin
+  // If we are lowering an admin, make sure another admin is still left
   if (found.staff.role === 'admin' && newRole !== 'admin' && found.staff.is_active) {
     const activeAdmins = await countActiveAdmins();
 
@@ -252,12 +256,12 @@ router.patch('/:id/role', async function (req, res) {
 });
 
 
-// ---------------------------------------------------------------------
-// PATCH /:id/active  -> i-deactivate o i-activate ang staff
-// Body: { is_active: true | false }
-// Kapag dina-deactivate, hinaharang din natin ang login sa Supabase
-// ("ban") para hindi na siya makapag-login muli.
-// ---------------------------------------------------------------------
+/*
+  PATCH /:id/active  -> deactivate or activate a staff
+  Body: { is_active: true | false }
+  When we deactivate, we also block the login in Supabase ("ban")
+  so the person cannot log in again.
+*/
 router.patch('/:id/active', async function (req, res) {
   const wantActive = req.body ? req.body.is_active : undefined;
 
@@ -275,7 +279,7 @@ router.patch('/:id/active', async function (req, res) {
     return res.status(found.problem.status).json({ error: found.problem.message });
   }
 
-  // Huwag hayaang mawalan ng active admin
+  // Do not let the system lose its last active admin
   if (!wantActive && found.staff.role === 'admin' && found.staff.is_active) {
     const activeAdmins = await countActiveAdmins();
 
@@ -284,9 +288,19 @@ router.patch('/:id/active', async function (req, res) {
     }
   }
 
+  /*
+    Activating an account also removes any login lock, so the admin can
+    unlock a staff member who typed the password wrong too many times.
+  */
+  let activeChanges = { is_active: wantActive };
+
+  if (wantActive) {
+    activeChanges = { is_active: true, failed_login_attempts: 0, locked_until: null };
+  }
+
   const { error } = await supabaseAdmin
     .from('profiles')
-    .update({ is_active: wantActive })
+    .update(activeChanges)
     .eq('id', req.params.id);
 
   if (error) {
@@ -294,7 +308,7 @@ router.patch('/:id/active', async function (req, res) {
     return res.status(500).json({ error: 'Something went wrong on the server' });
   }
 
-  // Harangin / ibalik ang kakayahang mag-login sa Supabase Auth
+  // Block / allow again the login in Supabase Auth
   const banValue = wantActive ? 'none' : '876000h';
 
   const { error: banError } = await supabaseAdmin.auth.admin.updateUserById(req.params.id, {
@@ -302,8 +316,10 @@ router.patch('/:id/active', async function (req, res) {
   });
 
   if (banError) {
-    // Naka-deactivate na sa profile (kaya hinaharang na ng server), pero
-    // sabihin pa rin natin sa admin na may kulang.
+    /*
+      The profile is already deactivated (so the server already blocks the person),
+      but we still tell the admin that something is missing.
+    */
     console.error('[staff] ban update failed:', banError.message);
     return res.status(500).json({ error: 'Profile updated, but the login block failed. Please try again.' });
   }
@@ -312,11 +328,11 @@ router.patch('/:id/active', async function (req, res) {
 });
 
 
-// ---------------------------------------------------------------------
-// POST /:id/reset-password  -> bagong temporary password (kung nakalimutan)
-// Ipapakita ang bagong password ISANG BESES, at kailangan niyang palitan
-// ito sa susunod na login.
-// ---------------------------------------------------------------------
+/*
+  POST /:id/reset-password  -> new temporary password (if it was forgotten)
+  The new password is shown ONE TIME, and the person must change it
+  at the next login.
+*/
 router.post('/:id/reset-password', async function (req, res) {
   if (req.params.id === req.user.id) {
     return res.status(400).json({ error: 'Use the normal password change for your own account' });
@@ -341,7 +357,7 @@ router.post('/:id/reset-password', async function (req, res) {
 
   const { error: flagError } = await supabaseAdmin
     .from('profiles')
-    .update({ must_change_password: true })
+    .update({ must_change_password: true, failed_login_attempts: 0, locked_until: null })
     .eq('id', req.params.id);
 
   if (flagError) {

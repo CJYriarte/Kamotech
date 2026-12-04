@@ -1,10 +1,10 @@
 // =====================================================================
 // supabase.js
 // Gumagawa ng "admin" connection papuntang Supabase gamit ang
-// SERVICE ROLE KEY. Mas malakas ito kaysa sa normal na user (nilalagpasan
+// SERVICE ROLE KEY. Mas malakas ito kessa sa normal na user (nilalagpasan
 // nito ang RLS), kaya:
 //   - sa SERVER lang ito gagamitin
-//   - hindi ito ilalagay sa frontend kahit kailan
+//   - never ito ilalagay sa frontend 
 // =====================================================================
 
 import { createClient } from '@supabase/supabase-js';
@@ -15,7 +15,7 @@ dotenv.config();
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseServiceKey = process.env.SUPABASE_SERVICE_ROLE_KEY;
 
-// Kapag kulang ang .env, huminto agad para hindi tayo magulat mamaya.
+// Kapag kulang ang .env, stop agad.
 if (!supabaseUrl || !supabaseServiceKey) {
   throw new Error('Missing Supabase environment variables in server/.env');
 }

@@ -19,7 +19,7 @@ export default function StaffLoginPage() {
   const navigate = useNavigate();
   const location = useLocation();
 
-  // Mensahe galing sa ibang pahina (halimbawa: "Password changed...")
+  // A message from another page (for example: "Password changed...")
   const infoMessage = location.state && location.state.message ? location.state.message : '';
 
   const handleChange = (e) => setForm({ ...form, [e.target.name]: e.target.value });
@@ -34,9 +34,11 @@ export default function StaffLoginPage() {
     try {
       const result = await signIn(form.email, form.password);
 
-      // Tingnan agad ang profile ng nag-login para malaman kung kailangan pa
-      // niyang palitan ang temporary password. (Binabasa ang sarili niyang
-      // profile lang; pinapayagan ito ng database.)
+      /*
+        Look at the profile of the person who just logged in, to know if he
+        must still change the temporary password. (He only reads his own
+        profile. The database allows this.)
+      */
       const userId = result && result.user ? result.user.id : null;
       let mustChange = false;
 
@@ -114,6 +116,15 @@ export default function StaffLoginPage() {
           </Button>
 
         </form>
+
+        <p className="text-center text-[11px] text-cyan-light/80 mt-4">
+          Customer information is protected by the Data Privacy Act. Use it only for your work,
+          and do not share it. See the{' '}
+          <Link to="/privacy" target="_blank" className="text-white hover:underline">
+            Privacy Policy
+          </Link>
+          .
+        </p>
 
         <p className="text-center text-xs text-cyan-light mt-6">
           Not staff?{' '}

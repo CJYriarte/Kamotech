@@ -83,10 +83,19 @@ router.patch('/:id/active', async function (req, res) {
     return res.status(404).json({ error: 'Customer account not found' });
   }
 
-  // Step 1: save it in the profile
+  /*
+    Step 1: save it in the profile.
+    Activating an account also removes any login lock.
+  */
+  let activeChanges = { is_active: wantActive };
+
+  if (wantActive) {
+    activeChanges = { is_active: true, failed_login_attempts: 0, locked_until: null };
+  }
+
   const { error: updateError } = await supabaseAdmin
     .from('profiles')
-    .update({ is_active: wantActive })
+    .update(activeChanges)
     .eq('id', req.params.id);
 
   if (updateError) {

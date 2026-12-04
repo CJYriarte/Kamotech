@@ -24,7 +24,7 @@ export default function AdminSidebar() {
     { label: 'Manage Packages', path: '/admin/packages', icon: '🧳' },
     { label: 'Promotions', path: '/admin/promotions', icon: '🏷️', roles: ['csr', 'admin'] },
     { label: 'Booking Tracking', path: '/admin/bookings', icon: '📋' },
-    { label: 'Inquiries (Gemini)', path: '/admin/inquiries', icon: '💬' },
+    { label: 'Inquiries', path: '/admin/inquiries', icon: '💬' },
     { label: 'Follow-Ups', path: '/admin/follow-ups', icon: '📌' },
     { label: 'Reports', path: '/admin/reports', icon: '📈' },
     { label: 'Manage Staff', path: '/admin/staff', icon: '👥', roles: ['admin'] },

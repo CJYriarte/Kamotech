@@ -25,6 +25,11 @@ const inputClass =
 
 
 
+/* CHANGED (stepL): the longest special request we accept (same limit in the box and in the check) */
+const MAX_SPECIAL_REQUEST_LENGTH = 500;
+
+
+
 // One numbered card of the checkout form
 function Section({ id, number, title, done, error, children }) {
   return (
@@ -68,6 +73,9 @@ export default function CheckoutPage() {
   const [installments, setInstallments] = useState(1);
   const [promoId, setPromoId] = useState('');
   const [specialRequests, setSpecialRequests] = useState('');
+
+  /* CHANGED (stepL): the customer must agree to the Privacy Policy and the ID / passport collection */
+  const [idConsent, setIdConsent] = useState(false);
 
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
@@ -173,6 +181,11 @@ export default function CheckoutPage() {
   // ---------- Confirm ----------
 
   const handleConfirm = async () => {
+    /* CHANGED (stepL): do nothing if the booking is already being sent (stops a double click) */
+    if (submitting) {
+      return;
+    }
+
     setSubmitError('');
 
     const next = {};
@@ -184,10 +197,22 @@ export default function CheckoutPage() {
       next.travelers = firstTravelerProblem(travelers, isInternational, tripDate);
     }
 
+    /* CHANGED (stepL): the special request must not be too long */
+    if (specialRequests.trim().length > MAX_SPECIAL_REQUEST_LENGTH) {
+      next.requests = 'Special requests must be ' + MAX_SPECIAL_REQUEST_LENGTH + ' characters or less.';
+    }
+
+    /* CHANGED (stepL): the consent box must be ticked */
+    if (!idConsent) {
+      next.consent = 'Please tick the box to agree before you confirm your booking.';
+    }
+
     setErrors(next);
 
     if (next.trip) { goToSection('section-trip'); return; }
     if (next.travelers) { goToSection('section-travelers'); return; }
+    if (next.requests) { goToSection('section-requests'); return; }
+    if (next.consent) { goToSection('section-consent'); return; }
 
     setSubmitting(true);
 
@@ -430,14 +455,42 @@ export default function CheckoutPage() {
 
 
 
-          <Section id="section-requests" number={4} title="Special requests" done>
+          {/* CHANGED (stepL): shows an error and has a maximum length */}
+          <Section id="section-requests" number={4} title="Special requests" done error={errors.requests}>
             <textarea
               rows={4}
+              maxLength={MAX_SPECIAL_REQUEST_LENGTH}
               value={specialRequests}
-              onChange={(e) => setSpecialRequests(e.target.value)}
+              onChange={(e) => { setSpecialRequests(e.target.value); setErrors((er) => ({ ...er, requests: '' })); }}
               placeholder="Dietary needs, mobility assistance, celebrations… (optional)"
               className={inputClass}
             />
+          </Section>
+
+
+
+          {/* CHANGED (stepL): NEW section. Consent for the Privacy Policy and for the ID / passport details */}
+          <Section id="section-consent" number={5} title="Privacy and ID consent" done={idConsent} error={errors.consent}>
+
+            <label className="flex items-start gap-2 text-sm text-ink-primary cursor-pointer">
+              <input
+                type="checkbox"
+                checked={idConsent}
+                onChange={(e) => { setIdConsent(e.target.checked); setErrors((er) => ({ ...er, consent: '' })); }}
+                className="mt-1"
+              />
+
+              <span>
+                I agree that SkySurfers may collect and keep the names and the government ID or passport
+                details of all travelers in this booking, only to make and manage this booking, as written in
+                the{' '}
+                <Link to="/privacy" target="_blank" className="text-sky-primary font-medium hover:underline">
+                  Privacy Policy
+                </Link>
+                . I have the permission of each traveler (or of the parent or guardian of a traveler under 18).
+              </span>
+            </label>
+
           </Section>
 
         </div>

@@ -1,23 +1,97 @@
 import React, { useState } from 'react';
-import { User, Phone, Mail, Shield, Lock } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { User, Phone, Mail, Shield } from 'lucide-react';
 import { supabase } from '../../services/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
+import Button from '../../components/common/Button';
+import PasswordInput from '../../components/common/PasswordInput';
+import { checkNameParts, cleanName } from '../../utils/nameRules';
+import { checkPasswordRule, PASSWORD_HINT } from '../../utils/passwordRules';
 
 
+
+/*
+  CHANGED (stepL) - what is new in this file:
+  1. The name has three boxes now: First, Middle (optional), Last.
+  2. The names and the contact number are saved by the database function
+     update_my_profile (SQL file 25). The database checks everything again.
+  3. The contact number is checked before it is sent.
+  4. The password uses the same rule as the rest of the website
+     (passwordRules.js). Before, this page only asked for 6 characters.
+  5. The role names are the three roles we use now.
+  6. The save buttons are blue (positive action) and use the Button component.
+  7. A small Privacy section (shows if the Privacy Policy was accepted).
+*/
+
+
+
+/* CHANGED (stepL): only the three roles we use now */
 const ROLE_LABELS = {
   customer: 'Customer',
-  junior_csr: 'Junior CSR',
-  senior_csr: 'Senior CSR',
-  tour_coordinator: 'Tour Coordinator',
-  tour_guide: 'Tour Guide',
+  csr: 'CSR',
   admin: 'Admin',
 };
+
+const inputClass =
+  'w-full pl-10 pr-3 py-3 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary';
+
+const plainInputClass =
+  'w-full px-3 py-3 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary';
+
+
+
+/*
+  CHANGED (stepL): check the contact number.
+  Returns '' when it is fine, or a message.
+  It can be empty. If it is not empty: an optional + at the start, then
+  7 to 15 digits. Spaces, dashes and brackets are allowed (they are ignored).
+  The database checks the same rule.
+*/
+function checkContact(text) {
+  let cleaned = '';
+
+  for (let i = 0; i < text.length; i++) {
+    const character = text.charAt(i);
+
+    if (character !== ' ' && character !== '-' && character !== '(' && character !== ')') {
+      cleaned = cleaned + character;
+    }
+  }
+
+  if (cleaned === '') {
+    return '';
+  }
+
+  let digits = cleaned;
+
+  if (digits.charAt(0) === '+') {
+    digits = digits.substring(1);
+  }
+
+  for (let i = 0; i < digits.length; i++) {
+    const character = digits.charAt(i);
+
+    if (character < '0' || character > '9') {
+      return 'The contact number can only have digits, spaces, dashes and brackets (and + at the start).';
+    }
+  }
+
+  if (digits.length < 7 || digits.length > 15) {
+    return 'The contact number must have 7 to 15 digits.';
+  }
+
+  return '';
+}
+
 
 
 export default function ProfileSettingsPage() {
   const { user, profile, refreshProfile } = useAuth();
 
-  const [fullName, setFullName] = useState(profile?.full_name || '');
+  /* CHANGED (stepL): three name boxes instead of one full name box */
+  const [firstName, setFirstName] = useState(profile?.first_name || '');
+  const [middleName, setMiddleName] = useState(profile?.middle_name || '');
+  const [lastName, setLastName] = useState(profile?.last_name || '');
   const [contactNumber, setContactNumber] = useState(profile?.contact_number || '');
   const [savingProfile, setSavingProfile] = useState(false);
   const [profileMsg, setProfileMsg] = useState('');
@@ -29,21 +103,62 @@ export default function ProfileSettingsPage() {
   const [passwordMsg, setPasswordMsg] = useState('');
   const [passwordError, setPasswordError] = useState('');
 
+
+
+  /* True when this account has no first and last name saved yet (old accounts, Google, staff) */
+  const namesNotSavedYet = !profile?.first_name || !profile?.last_name;
+
+
+
   const handleSaveProfile = async (e) => {
     e.preventDefault();
+
+    if (savingProfile) {
+      return;
+    }
+
     setProfileError('');
     setProfileMsg('');
+
+    /* CHANGED (stepL): clean and check the values before sending them */
+    const cleanFirst = cleanName(firstName);
+    const cleanMiddle = cleanName(middleName);
+    const cleanLast = cleanName(lastName);
+
+    const nameProblem = checkNameParts(cleanFirst, cleanMiddle, cleanLast);
+
+    if (nameProblem !== '') {
+      setProfileError(nameProblem);
+      return;
+    }
+
+    const contactProblem = checkContact(contactNumber);
+
+    if (contactProblem !== '') {
+      setProfileError(contactProblem);
+      return;
+    }
+
     setSavingProfile(true);
 
-    const { error } = await supabase
-      .from('profiles')
-      .update({ full_name: fullName, contact_number: contactNumber })
-      .eq('id', user.id);
+    /* CHANGED (stepL): the database function saves everything together and checks it again */
+    const { error } = await supabase.rpc('update_my_profile', {
+      p_first: cleanFirst,
+      p_middle: cleanMiddle,
+      p_last: cleanLast,
+      p_contact: contactNumber,
+    });
 
     setSavingProfile(false);
 
     if (error) {
-      setProfileError(error.message);
+      /* Our own messages (P0001) are safe to show. Other errors get a general message. */
+      if (error.code === 'P0001') {
+        setProfileError(error.message);
+      } else {
+        setProfileError('We could not save your profile. Please try again.');
+      }
+
       return;
     }
 
@@ -51,15 +166,26 @@ export default function ProfileSettingsPage() {
     setProfileMsg('Profile updated.');
   };
 
+
+
   const handleChangePassword = async (e) => {
     e.preventDefault();
+
+    if (savingPassword) {
+      return;
+    }
+
     setPasswordError('');
     setPasswordMsg('');
 
-    if (newPassword.length < 6) {
-      setPasswordError('Password must be at least 6 characters.');
+    /* CHANGED (stepL): the same password rule as the whole website (8 characters, lower, upper, number) */
+    const passwordProblem = checkPasswordRule(newPassword);
+
+    if (passwordProblem !== '') {
+      setPasswordError(passwordProblem);
       return;
     }
+
     if (newPassword !== confirmPassword) {
       setPasswordError('Passwords do not match.');
       return;
@@ -79,6 +205,19 @@ export default function ProfileSettingsPage() {
     setPasswordMsg('Password updated.');
   };
 
+
+
+  /* CHANGED (stepL): text for the Privacy section */
+  let privacyText = 'Not accepted yet.';
+
+  if (profile?.privacy_consent_at) {
+    privacyText =
+      'Accepted on ' + new Date(profile.privacy_consent_at).toLocaleDateString() +
+      (profile.privacy_policy_version ? ' (version ' + profile.privacy_policy_version + ')' : '') + '.';
+  }
+
+
+
   return (
     <div className="max-w-2xl mx-auto px-4 py-10 space-y-8">
 
@@ -92,24 +231,56 @@ export default function ProfileSettingsPage() {
 
         <form onSubmit={handleSaveProfile} className="space-y-4">
 
+          {/* CHANGED (stepL): note for accounts that have only a full name saved */}
+          {namesNotSavedYet && (
+            <p className="text-xs text-amber-800 bg-amber-50 border border-amber-200 rounded-lg px-3 py-2">
+              Your name is saved as: <strong>{profile?.full_name || '-'}</strong>. Please enter it as
+              first name, middle name (if you have one) and last name, then save.
+            </p>
+          )}
+
+          {/* CHANGED (stepL): three name boxes */}
           <div className="relative">
             <User className="absolute left-3 top-3.5 w-4 h-4 text-ink-muted" />
             <input
-              value={fullName}
-              onChange={(e) => setFullName(e.target.value)}
+              value={firstName}
+              onChange={(e) => setFirstName(e.target.value)}
               required
-              placeholder="Full Name"
-              className="w-full pl-10 pr-3 py-3 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary"
+              maxLength={50}
+              autoComplete="given-name"
+              placeholder="First Name"
+              className={inputClass}
             />
           </div>
+
+          <input
+            value={middleName}
+            onChange={(e) => setMiddleName(e.target.value)}
+            maxLength={50}
+            autoComplete="additional-name"
+            placeholder="Middle Name (optional)"
+            className={plainInputClass}
+          />
+
+          <input
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
+            required
+            maxLength={50}
+            autoComplete="family-name"
+            placeholder="Last Name"
+            className={plainInputClass}
+          />
 
           <div className="relative">
             <Phone className="absolute left-3 top-3.5 w-4 h-4 text-ink-muted" />
             <input
               value={contactNumber}
               onChange={(e) => setContactNumber(e.target.value)}
+              maxLength={30}
+              inputMode="tel"
               placeholder="Contact Number"
-              className="w-full pl-10 pr-3 py-3 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary"
+              className={inputClass}
             />
           </div>
 
@@ -138,13 +309,8 @@ export default function ProfileSettingsPage() {
             <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">{profileMsg}</p>
           )}
 
-          <button
-            type="submit"
-            disabled={savingProfile}
-            className="px-5 py-2.5 rounded-lg text-sm font-semibold bg-brand-red hover:bg-brand-redDeep text-white disabled:opacity-60"
-          >
-            {savingProfile ? 'Saving…' : 'Save Changes'}
-          </button>
+          {/* CHANGED (stepL): blue Button component (positive action) */}
+          <Button type="submit" loading={savingProfile}>Save Changes</Button>
 
         </form>
       </div>
@@ -154,29 +320,26 @@ export default function ProfileSettingsPage() {
 
         <form onSubmit={handleChangePassword} className="space-y-4">
 
-          <div className="relative">
-            <Lock className="absolute left-3 top-3.5 w-4 h-4 text-ink-muted" />
-            <input
-              type="password"
-              value={newPassword}
-              onChange={(e) => setNewPassword(e.target.value)}
-              required
-              placeholder="New Password"
-              className="w-full pl-10 pr-3 py-3 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary"
-            />
-          </div>
+          {/* CHANGED (stepL): PasswordInput (show / hide eye) and the password hint */}
+          <PasswordInput
+            value={newPassword}
+            onChange={(e) => setNewPassword(e.target.value)}
+            required
+            maxLength={72}
+            autoComplete="new-password"
+            placeholder="New Password"
+          />
 
-          <div className="relative">
-            <Lock className="absolute left-3 top-3.5 w-4 h-4 text-ink-muted" />
-            <input
-              type="password"
-              value={confirmPassword}
-              onChange={(e) => setConfirmPassword(e.target.value)}
-              required
-              placeholder="Confirm New Password"
-              className="w-full pl-10 pr-3 py-3 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary"
-            />
-          </div>
+          <PasswordInput
+            value={confirmPassword}
+            onChange={(e) => setConfirmPassword(e.target.value)}
+            required
+            maxLength={72}
+            autoComplete="new-password"
+            placeholder="Confirm New Password"
+          />
+
+          <p className="text-xs text-ink-muted">{PASSWORD_HINT}</p>
 
           {passwordError && (
             <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{passwordError}</p>
@@ -185,15 +348,19 @@ export default function ProfileSettingsPage() {
             <p className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">{passwordMsg}</p>
           )}
 
-          <button
-            type="submit"
-            disabled={savingPassword}
-            className="px-5 py-2.5 rounded-lg text-sm font-semibold bg-brand-red hover:bg-brand-redDeep text-white disabled:opacity-60"
-          >
-            {savingPassword ? 'Updating…' : 'Update Password'}
-          </button>
+          <Button type="submit" loading={savingPassword}>Update Password</Button>
 
         </form>
+      </div>
+
+      {/* CHANGED (stepL): NEW Privacy section */}
+      <div className="bg-white border border-cyan-pale rounded-xl p-6 shadow-soft">
+        <h2 className="font-bold text-navy-main mb-2">Privacy</h2>
+
+        <p className="text-sm text-ink-secondary">
+          Privacy Policy: {privacyText}{' '}
+          <Link to="/privacy" className="text-sky-primary font-medium hover:underline">Read the Privacy Policy</Link>
+        </p>
       </div>
 
     </div>

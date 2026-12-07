@@ -1,10 +1,12 @@
 import React, { useEffect, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { MessageSquare, Send, Search, CheckCircle2, StickyNote, Clock } from 'lucide-react';
 import { supabase } from '../../services/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
 import Button from '../../components/common/Button';
 import { formatPeso, formatDate } from '../../utils/packageHelpers';
+// CHANGED (Messenger Phase 1)
+import { MESSENGER_PAGE, messengerLink, buildInquiryMessage, buildPaymentMessage } from '../../utils/messenger';
 
 
 
@@ -88,11 +90,50 @@ function daysOverdue(dueDate) {
 
 
 
+/*
+  CHANGED (Messenger Phase 1)
+  Two buttons: open the Messenger chat, and copy a ready message.
+  The link is built only from our own page name, never from customer data.
+*/
+function MessengerButtons({ message, onCopy }) {
+  const link = messengerLink(MESSENGER_PAGE);
+
+  if (link === '') {
+    return (
+      <p className="text-[11px] text-ink-muted">
+        Messenger is not set up yet. Add the Facebook Page name in utils/messenger.js.
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap gap-2">
+      <a
+        href={link}
+        target="_blank"
+        rel="noopener noreferrer"
+        className="inline-flex items-center justify-center rounded-lg font-bold px-3 py-1.5 text-xs bg-sky-primary text-white hover:opacity-90"
+      >
+        Message on Messenger
+      </a>
+
+      <Button size="sm" variant="secondary" onClick={() => onCopy(message)}>Copy message</Button>
+    </div>
+  );
+}
+
+
+
 export default function AdminFollowUpsPage() {
   const { user } = useAuth();
 
+  // CHANGED (UC-5.1): the Follow Up button of Booking Tracking sends us here with ?booking=<id>
+  const [searchParams] = useSearchParams();
+  const bookingFromLink = searchParams.get('booking') || '';
+
   // Which tab is open: 'inquiries' or 'bookings'
-  const [tab, setTab] = useState('inquiries');
+  // CHANGED (UC-5.1): open the bookings tab when we came from a booking
+  const [tab, setTab] = useState(bookingFromLink ? 'bookings' : 'inquiries');
 
   // Inquiries
   const [inquiries, setInquiries] = useState([]);
@@ -120,10 +161,14 @@ export default function AdminFollowUpsPage() {
 
   // Follow-up notes of the bookings (from the follow_up table)
   const [bookingNotes, setBookingNotes] = useState([]);
-  const [selectedBookingId, setSelectedBookingId] = useState(null);
+  // CHANGED (UC-5.1): start with the booking from the link (it is only used to find a match in the list)
+  const [selectedBookingId, setSelectedBookingId] = useState(bookingFromLink || null);
   const [bookingText, setBookingText] = useState('');
   const [bookingSaving, setBookingSaving] = useState(false);
   const [bookingNotice, setBookingNotice] = useState('');
+
+  // CHANGED (Messenger Phase 1): small note after Copy message ('' = nothing to show)
+  const [copyNote, setCopyNote] = useState('');
 
 
 
@@ -515,7 +560,23 @@ export default function AdminFollowUpsPage() {
 
 
 
+  // CHANGED (Messenger Phase 1): copy a ready message so staff can paste it in Messenger
+  async function copyMessage(text) {
+    setCopyNote('');
+
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopyNote('Message copied. Open Messenger and paste it.');
+    } catch (err) {
+      // Some browsers block copying. The staff can still write the message by hand.
+      setCopyNote('Could not copy. Please select the text and copy it yourself.');
+    }
+  }
+
+
+
   function selectBooking(id) {
+    setCopyNote('');
     setSelectedBookingId(id);
     setBookingText('');
     setBookingNotice('');
@@ -524,6 +585,7 @@ export default function AdminFollowUpsPage() {
 
 
   function selectInquiry(id) {
+    setCopyNote('');
     setSelectedId(id);
     setNotice('');
     setText('');
@@ -810,14 +872,24 @@ export default function AdminFollowUpsPage() {
                     className="w-full px-4 py-3 rounded-xl bg-cloud-50 border border-cyan-pale text-sm text-navy-main placeholder-ink-muted focus:outline-none focus:ring-2 focus:ring-sky-primary disabled:opacity-60"
                   />
 
-                  <div className="flex items-center justify-between gap-3">
+                  {copyNote && <p className="text-[11px] text-ink-secondary text-right">{copyNote}</p>}
+
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-[11px] text-ink-muted">
                       {mode === 'customer' ? 'The customer gets a notification. The item stays open.' : 'No notification is sent.'}
                     </p>
 
-                    <Button onClick={saveEntry} loading={saving} disabled={isResolved || !text.trim()}>
-                      <Send className="w-4 h-4 mr-1.5 inline" /> Save
-                    </Button>
+                    {/* CHANGED (Messenger Phase 1): the Messenger buttons are at the bottom right, next to Save */}
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <MessengerButtons
+                        message={buildInquiryMessage(selected.customer ? selected.customer.full_name : '', selected.subject)}
+                        onCopy={copyMessage}
+                      />
+
+                      <Button onClick={saveEntry} loading={saving} disabled={isResolved || !text.trim()}>
+                        <Send className="w-4 h-4 mr-1.5 inline" /> Save
+                      </Button>
+                    </div>
                   </div>
 
                 </div>
@@ -846,6 +918,13 @@ export default function AdminFollowUpsPage() {
             <div className="flex-1 overflow-y-auto">
 
               {overdueLoading && <p className="p-4 text-sm text-ink-secondary">Loading…</p>}
+
+              {/* CHANGED (UC-5.1): the booking from the link is not in the unpaid list */}
+              {!overdueLoading && bookingFromLink && !selectedBooking && (
+                <p className="p-4 text-xs text-ink-secondary bg-amber-50 border-b border-amber-200">
+                  That booking has no unpaid installment to follow up right now.
+                </p>
+              )}
 
               {!overdueLoading && bookingGroups.length === 0 && (
                 <p className="p-4 text-sm text-ink-secondary">No bookings need a payment follow-up right now.</p>
@@ -959,12 +1038,22 @@ export default function AdminFollowUpsPage() {
                     className="w-full px-4 py-3 rounded-xl bg-cloud-50 border border-cyan-pale text-sm text-navy-main placeholder-ink-muted focus:outline-none focus:ring-2 focus:ring-sky-primary disabled:opacity-60"
                   />
 
-                  <div className="flex items-center justify-between gap-3">
+                  {copyNote && <p className="text-[11px] text-ink-secondary text-right">{copyNote}</p>}
+
+                  <div className="flex flex-wrap items-center justify-between gap-3">
                     <p className="text-[11px] text-ink-muted">Only staff can see this note. The customer is not notified.</p>
 
-                    <Button onClick={saveBookingNote} loading={bookingSaving} disabled={!bookingText.trim()}>
-                      <Send className="w-4 h-4 mr-1.5 inline" /> Save note
-                    </Button>
+                    {/* CHANGED (Messenger Phase 1): the Messenger buttons are at the bottom right, next to Save note */}
+                    <div className="flex flex-wrap items-center justify-end gap-2">
+                      <MessengerButtons
+                        message={buildPaymentMessage(selectedBooking.customerName, selectedBooking.packageTitle, formatPeso(selectedBooking.totalDue), formatDate(selectedBooking.oldestDue))}
+                        onCopy={copyMessage}
+                      />
+
+                      <Button onClick={saveBookingNote} loading={bookingSaving} disabled={!bookingText.trim()}>
+                        <Send className="w-4 h-4 mr-1.5 inline" /> Save note
+                      </Button>
+                    </div>
                   </div>
 
                 </div>

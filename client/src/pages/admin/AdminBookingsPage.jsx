@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { ChevronDown, ChevronUp, Search, Calendar, Users } from 'lucide-react';
 import { supabase } from '../../services/supabaseClient';
 import Button from '../../components/common/Button';
@@ -88,6 +89,10 @@ export default function AdminBookingsPage() {
   const [summary, setSummary] = useState({});
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+
+  // CHANGED (UC-5.1): true when the list could not be loaded, so we can show Retry
+  const [loadFailed, setLoadFailed] = useState(false);
+
   const [notice, setNotice] = useState('');
 
   const [filter, setFilter] = useState('all');
@@ -100,7 +105,8 @@ export default function AdminBookingsPage() {
   const [dateTo, setDateTo] = useState('');
 
   const [expandedId, setExpandedId] = useState(null);
-  const [detail, setDetail] = useState({ installments: [], payments: [] });
+  // CHANGED (UC-5.1): detail also keeps the inquiries linked to the booking
+  const [detail, setDetail] = useState({ installments: [], payments: [], inquiries: [] });
 
   const [receiptId, setReceiptId] = useState(null);
   const [invoiceBookingId, setInvoiceBookingId] = useState(null);
@@ -117,6 +123,9 @@ export default function AdminBookingsPage() {
   useEffect(() => { init(); }, []);
 
   const init = async () => {
+    // CHANGED (UC-5.1): clear the old error first, so Retry does not leave a stale message
+    setError('');
+
     await supabase.rpc('mark_overdue_installments');
     await Promise.all([loadBookings(), loadGuides()]);
   };
@@ -125,6 +134,7 @@ export default function AdminBookingsPage() {
 
   const loadBookings = async () => {
     setLoading(true);
+    setLoadFailed(false);
 
     const { data, error: loadError } = await supabase
       .from('bookings')
@@ -136,7 +146,12 @@ export default function AdminBookingsPage() {
       `)
       .order('created_at', { ascending: false });
 
-    if (loadError) setError(loadError.message);
+    // CHANGED (UC-5.1): remember the failure so the page can show a Retry button
+    // The real message stays out of the screen (Security Doc #6: safe error messages)
+    if (loadError) {
+      setError('The bookings could not be loaded. Please try again.');
+      setLoadFailed(true);
+    }
 
     const rows = data || [];
     setBookings(rows);
@@ -151,7 +166,7 @@ export default function AdminBookingsPage() {
       const map = {};
 
       (insts || []).forEach((i) => {
-        const s = map[i.booking_id] || { total: 0, paid: 0, paidAmount: 0, submitted: 0, overdue: 0 };
+        const s = map[i.booking_id] || { total: 0, paid: 0, paidAmount: 0, submitted: 0, overdue: 0, unpaid: 0 };
 
         if (i.status !== 'cancelled') s.total += 1;
 
@@ -162,6 +177,9 @@ export default function AdminBookingsPage() {
 
         if (i.status === 'submitted') s.submitted += 1;
         if (i.status === 'overdue') s.overdue += 1;
+
+        // CHANGED (UC-5.1): count installments that still need money (for the Follow Up button)
+        if (i.status === 'pending' || i.status === 'overdue' || i.status === 'rejected') s.unpaid += 1;
 
         map[i.booking_id] = s;
       });
@@ -186,12 +204,14 @@ export default function AdminBookingsPage() {
 
 
   const loadDetail = async (bookingId) => {
-    const [{ data: installments }, { data: payments }] = await Promise.all([
+    const [{ data: installments }, { data: payments }, { data: linkedInquiries }] = await Promise.all([
       supabase.from('payment_installments').select('*').eq('booking_id', bookingId).order('installment_number'),
       supabase.from('payments').select('*').eq('booking_id', bookingId).order('created_at', { ascending: false }),
+      // CHANGED (UC-5.1): inquiries that are linked to this booking
+      supabase.from('inquiries').select('id, subject, status, created_at').eq('booking_id', bookingId).order('created_at', { ascending: false }),
     ]);
 
-    setDetail({ installments: installments || [], payments: payments || [] });
+    setDetail({ installments: installments || [], payments: payments || [], inquiries: linkedInquiries || [] });
   };
 
 
@@ -203,7 +223,7 @@ export default function AdminBookingsPage() {
     }
 
     setExpandedId(bookingId);
-    setDetail({ installments: [], payments: [] });
+    setDetail({ installments: [], payments: [], inquiries: [] });
     await loadDetail(bookingId);
   };
 
@@ -496,6 +516,12 @@ export default function AdminBookingsPage() {
 
       {loading ? (
         <p className="text-sm text-ink-secondary">Loading bookings…</p>
+      ) : loadFailed ? (
+        /* CHANGED (UC-5.1): the list failed to load, so offer Retry */
+        <div className="bg-white border border-cloud-200 rounded-xl p-8 text-center text-sm text-ink-secondary shadow-soft">
+          <p className="mb-3">The bookings could not be loaded.</p>
+          <Button size="sm" onClick={init}>Retry</Button>
+        </div>
       ) : visible.length === 0 ? (
         <div className="bg-white border border-cloud-200 rounded-xl p-8 text-center text-sm text-ink-secondary shadow-soft">
           No bookings match this view.
@@ -590,6 +616,16 @@ export default function AdminBookingsPage() {
                     </Button>
 
                     <Button size="sm" variant="secondary" onClick={() => setInvoiceBookingId(b.id)}>Invoice</Button>
+
+                    {/* CHANGED (UC-5.1): Follow Up goes to the Follow-Ups page for unpaid or overdue bookings */}
+                    {s?.unpaid > 0 && b.booking_status !== 'cancelled' && (
+                      <Link
+                        to={'/admin/follow-ups?booking=' + encodeURIComponent(b.id)}
+                        className="text-center text-xs font-semibold rounded-lg px-3 py-2 border border-sky-primary text-sky-primary hover:bg-sky-50"
+                      >
+                        Follow Up
+                      </Link>
+                    )}
                   </div>
 
                 </div>
@@ -608,6 +644,23 @@ export default function AdminBookingsPage() {
                         {Number(b.discount_amount) > 0 && <p>Promo discount: {formatPeso(b.discount_amount)}</p>}
                       </div>
                     )}
+
+
+
+                    {/* CHANGED (UC-5.1): inquiries linked to this booking */}
+                    <div className="text-xs text-ink-secondary">
+                      <p className="font-semibold text-ink-primary mb-1">Linked inquiries</p>
+
+                      {detail.inquiries.length === 0 ? (
+                        <p className="text-ink-muted">No inquiries are linked to this booking.</p>
+                      ) : (
+                        detail.inquiries.map((inq) => (
+                          <p key={inq.id}>
+                            {inq.subject || 'Inquiry'} · <span className="capitalize">{String(inq.status || '').replace('_', ' ')}</span> · {formatDate(inq.created_at)}
+                          </p>
+                        ))
+                      )}
+                    </div>
 
 
 

@@ -14,6 +14,9 @@ export default function AdminPackagesPage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
+  // CHANGED (UC-2.5): message shown after a package is deleted or unpublished ('' = none)
+  const [notice, setNotice] = useState('');
+
 
 
   const fetchPackages = async () => {
@@ -43,6 +46,7 @@ export default function AdminPackagesPage() {
   // Look first: a package that already has bookings must never be erased.
   const openDelete = async (pkg) => {
     setDeleteError('');
+    setNotice('');
 
     const { count, error: countError } = await supabase
       .from('bookings')
@@ -68,8 +72,9 @@ export default function AdminPackagesPage() {
 
     setDeleting(false);
 
+    // CHANGED (UC-2.5): short safe message instead of the raw database text
     if (delError) {
-      setDeleteError(delError.message);
+      setDeleteError('The package could not be deleted. Please try again.');
       return;
     }
 
@@ -79,7 +84,10 @@ export default function AdminPackagesPage() {
       return;
     }
 
+    // CHANGED (UC-2.5): show a confirmation after the delete (step 2.2 of the use case)
+    const deletedTitle = deleteTarget.pkg.title;
     setDeleteTarget(null);
+    setNotice('Package deleted: ' + deletedTitle);
     fetchPackages();
   };
 
@@ -90,9 +98,12 @@ export default function AdminPackagesPage() {
     const { error: pauseError } = await supabase.from('packages').update({ is_active: false }).eq('id', deleteTarget.pkg.id);
     setDeleting(false);
 
-    if (pauseError) { setDeleteError(pauseError.message); return; }
+    if (pauseError) { setDeleteError('The package could not be unpublished. Please try again.'); return; }
 
+    // CHANGED (UC-2.5): confirmation after unpublishing
+    const pausedTitle = deleteTarget.pkg.title;
     setDeleteTarget(null);
+    setNotice('Package unpublished: ' + pausedTitle + '. Customers no longer see it.');
     fetchPackages();
   };
 
@@ -123,6 +134,11 @@ export default function AdminPackagesPage() {
         </p>
       )}
       {error && <p className="text-xs text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{error}</p>}
+
+      {/* CHANGED (UC-2.5): confirmation message */}
+      {notice && (
+        <p role="status" className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">{notice}</p>
+      )}
 
       <div className="bg-white rounded-xl border border-cyan-pale shadow-soft overflow-hidden">
         {loading ? (

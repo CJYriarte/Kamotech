@@ -6,8 +6,12 @@ import { supabase } from '../../services/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import Button from '../../components/common/Button';
+/* CHANGED: used for the inquiry when the travel date is less than 30 days away */
+import AskQuestionModal from '../../components/customer/AskQuestionModal';
 import TravelerForm, { normalizeTravelers, travelersComplete } from '../../components/customer/TravelerForm';
 import { firstTravelerProblem, isInternationalPackage } from '../../utils/travelerDocs';
+/* CHANGED: rules for the 30 day payment deadline */
+import { getDaysLeft, canUseInstallments, getDueDates, friendlyBookingError } from '../../utils/installmentPlan';
 import {
   formatPeso,
   formatDate,
@@ -74,11 +78,13 @@ export default function CheckoutPage() {
   const [promoId, setPromoId] = useState('');
   const [specialRequests, setSpecialRequests] = useState('');
 
-  /* CHANGED (stepL): the customer must agree to the Privacy Policy and the ID / passport collection */
+  /* CHANGED: the customer must agree to the Privacy Policy and the ID / passport collection */
   const [idConsent, setIdConsent] = useState(false);
 
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
+  /* CHANGED: shows the inquiry window */
+  const [showAsk, setShowAsk] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [booked, setBooked] = useState(null);
 
@@ -148,6 +154,18 @@ export default function CheckoutPage() {
   const tripDate = departure ? departure.departure_date : travelDate;
   const travelersDone = travelersComplete(travelers, { isInternational, travelDate: tripDate });
 
+  /* CHANGED (stepR): days left before the payment deadline (travel date minus 30 days) */
+  const daysLeft = tripDate ? getDaysLeft(tripDate) : null;
+  const tooClose = daysLeft !== null && daysLeft < 0;
+  const dueDates = tripDate ? getDueDates(tripDate, Number(installments)) : [];
+
+  /* CHANGED (stepR): if the chosen number of installments does not fit the new date, go back to full payment */
+  useEffect(() => {
+    if (daysLeft !== null && !canUseInstallments(daysLeft, Number(installments))) {
+      setInstallments(1);
+    }
+  }, [daysLeft, installments]);
+
 
 
   // ---------- Changing things ----------
@@ -197,14 +215,23 @@ export default function CheckoutPage() {
       next.travelers = firstTravelerProblem(travelers, isInternational, tripDate);
     }
 
-    /* CHANGED (stepL): the special request must not be too long */
+    /* CHANGED: the special request must not be too long */
     if (specialRequests.trim().length > MAX_SPECIAL_REQUEST_LENGTH) {
       next.requests = 'Special requests must be ' + MAX_SPECIAL_REQUEST_LENGTH + ' characters or less.';
     }
 
-    /* CHANGED (stepL): the consent box must be ticked */
+    /* CHANGED: the consent box must be ticked */
     if (!idConsent) {
       next.consent = 'Please tick the box to agree before you confirm your booking.';
+    }
+
+    /* CHANGED (stepR): the travel date must be at least 30 days away, and the installments must fit */
+    if (!next.trip && tripDate) {
+      if (tooClose) {
+        next.trip = 'This travel date is less than 30 days away. Please send us an inquiry so our staff can help you.';
+      } else if (!canUseInstallments(daysLeft, Number(installments))) {
+        next.trip = 'There is not enough time left for that many installments. Please choose fewer installments.';
+      }
     }
 
     setErrors(next);
@@ -229,7 +256,8 @@ export default function CheckoutPage() {
 
     if (error) {
       setSubmitting(false);
-      setSubmitError(error.message);
+      /* CHANGED (stepR): show only safe messages, not the raw database text */
+      setSubmitError(friendlyBookingError(error.message));
       return;
     }
 
@@ -319,6 +347,8 @@ export default function CheckoutPage() {
 
   return (
     <div className="max-w-6xl mx-auto pb-28 lg:pb-8">
+
+      <AskQuestionModal open={showAsk} onClose={() => setShowAsk(false)} />
 
       <nav className="text-sm text-ink-secondary mb-4">
         <Link to="/packages" className="hover:text-sky-primary">Packages</Link>
@@ -425,18 +455,44 @@ export default function CheckoutPage() {
                 <button
                   key={n}
                   type="button"
+                  disabled={daysLeft !== null && !canUseInstallments(daysLeft, n)}
                   onClick={() => setInstallments(n)}
                   className={`text-left px-4 py-3 rounded-xl border text-sm transition-colors ${
                     installments === n ? 'border-sky-primary bg-sky-primary/10' : 'border-cloud-200 bg-white hover:border-sky-primary'
-                  }`}
+                  } disabled:opacity-50 disabled:cursor-not-allowed`}
                 >
                   <span className="font-semibold block text-ink-primary">{n === 1 ? 'Pay in full' : `${n} installments`}</span>
                   <span className="text-xs text-ink-muted">
-                    {n === 1 ? money(total) : `About ${money(total / n)} each, due every 14 days`}
+                    {daysLeft !== null && !canUseInstallments(daysLeft, n)
+                      ? 'Not available for this travel date'
+                      : n === 1 ? money(total) : `About ${money(total / n)} each`}
                   </span>
                 </button>
               ))}
             </div>
+
+            {/* CHANGED: the payment deadline rule, the due dates, and the inquiry link */}
+            <p className="text-xs text-ink-muted mb-3">
+              Your full payment must be complete 30 days before the travel date.
+            </p>
+
+            {tooClose && (
+              <div className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2 mb-3">
+                This travel date is less than 30 days away, so it cannot be booked online.
+                Please send us an inquiry and our staff will help you.
+                <div className="mt-2">
+                  <Button size="sm" onClick={() => setShowAsk(true)}>Send an inquiry</Button>
+                </div>
+              </div>
+            )}
+
+            {!tooClose && dueDates.length > 0 && (
+              <ul className="text-xs text-ink-secondary bg-cloud-50 border border-cyan-pale rounded-lg px-3 py-2 mb-4 space-y-1">
+                {dueDates.map((d, index) => (
+                  <li key={d + index}>Payment {index + 1} is due on {formatDate(d)}</li>
+                ))}
+              </ul>
+            )}
 
             {PROMOTIONS_ENABLED && (
               <>
@@ -455,7 +511,7 @@ export default function CheckoutPage() {
 
 
 
-          {/* CHANGED (stepL): shows an error and has a maximum length */}
+          {/* CHANGED: shows an error and has a maximum length */}
           <Section id="section-requests" number={4} title="Special requests" done error={errors.requests}>
             <textarea
               rows={4}
@@ -469,7 +525,7 @@ export default function CheckoutPage() {
 
 
 
-          {/* CHANGED (stepL): NEW section. Consent for the Privacy Policy and for the ID / passport details */}
+          {/* CHANGED: NEW section. Consent for the Privacy Policy and for the ID / passport details */}
           <Section id="section-consent" number={5} title="Privacy and ID consent" done={idConsent} error={errors.consent}>
 
             <label className="flex items-start gap-2 text-sm text-ink-primary cursor-pointer">
@@ -545,7 +601,7 @@ export default function CheckoutPage() {
             )}
 
             {Number(installments) > 1 && (
-              <p className="text-xs text-ink-muted">Paid in {installments} installments, about {money(total / Number(installments))} each.</p>
+              <p className="text-xs text-ink-muted">Paid in {installments} installments, about {money(total / Number(installments))} each. The last one is due 30 days before travel at the latest.</p>
             )}
 
             {submitError && (

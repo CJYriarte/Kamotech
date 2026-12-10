@@ -347,11 +347,16 @@ export default function AdminBookingsPage() {
   // ---------- Filters ----------
 
   const counts = useMemo(() => {
-    const c = { all: bookings.length, review: 0, pending: 0, confirmed: 0, completed: 0, cancelled: 0 };
+    const c = { all: 0, review: 0, pending: 0, confirmed: 0, completed: 0, cancelled: 0 };
 
     bookings.forEach((b) => {
       if (c[b.booking_status] !== undefined) c[b.booking_status] += 1;
-      if (summary[b.id]?.submitted > 0) c.review += 1;
+
+      /* CHANGED (stepU): a cancelled booking is not counted in "All" or "Needs review" (it is only in the Cancelled tab) */
+      if (b.booking_status !== 'cancelled') {
+        c.all += 1;
+        if (summary[b.id]?.submitted > 0) c.review += 1;
+      }
     });
 
     return c;
@@ -387,6 +392,9 @@ export default function AdminBookingsPage() {
 
 
   const visible = bookings.filter((b) => {
+    /* CHANGED (stepU): a cancelled booking is not shown in "All" or "Needs review". Staff can still see it in the Cancelled tab. */
+    if ((filter === 'all' || filter === 'review') && b.booking_status === 'cancelled') return false;
+
     if (filter === 'review' && !(summary[b.id]?.submitted > 0)) return false;
     if (['pending', 'confirmed', 'completed', 'cancelled'].includes(filter) && b.booking_status !== filter) return false;
 
@@ -685,6 +693,13 @@ export default function AdminBookingsPage() {
                               {pending && (
                                 <p className="text-ink-secondary mt-1">
                                   {METHOD_LABELS[pending.method] || pending.method} · Ref. {pending.reference_number || '—'}
+                                </p>
+                              )}
+
+                              {/* CHANGED (stepT): name of the sender for the staff who check the bank payment */}
+                              {pending && pending.method === 'bank_transfer' && pending.sender_name && (
+                                <p className="text-ink-secondary">
+                                  Sent by {pending.sender_name} · {pending.transfer_date ? formatDate(pending.transfer_date) : '—'}
                                 </p>
                               )}
 

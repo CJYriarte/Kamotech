@@ -36,6 +36,19 @@ const CATEGORIES = [
 
 
 
+/*
+  CHANGED (package type filter): the package types customers can filter by.
+  'all' means no type filter. The other keys are the values saved in packages.package_type.
+  A normal package has no type, so it is hidden when a type is chosen.
+*/
+const PACKAGE_TYPES = [
+  { key: 'all', label: 'All types' },
+  { key: 'group_departure', label: 'Group Departure' },
+  { key: 'land_arrangement', label: 'Land Arrangement' },
+];
+
+
+
 const CATEGORY_ROWS = [
   { key: 'domestic', title: 'Domestic getaways' },
   { key: 'international', title: 'International adventures' },
@@ -171,6 +184,10 @@ export default function ExplorePage() {
   const q = (searchParams.get('q') || '').trim();
   const category = searchParams.get('category') || 'all';
 
+  /* CHANGED: the type comes from the address bar, so we only accept the known values */
+  const typeParam = searchParams.get('type') || 'all';
+  const type = PACKAGE_TYPES.some((t) => t.key === typeParam) ? typeParam : 'all';
+
   const [heroSearch, setHeroSearch] = useState(q);
 
 
@@ -269,6 +286,19 @@ export default function ExplorePage() {
     const params = new URLSearchParams();
 
     if (key !== 'all') params.set('category', key);
+    if (type !== 'all') params.set('type', type);
+    if (q) params.set('q', q);
+
+    const qs = params.toString();
+    navigate(qs ? `/packages?${qs}` : '/packages');
+  };
+
+  /* CHANGED: choose a package type and keep the category and the search text */
+  const pickType = (key) => {
+    const params = new URLSearchParams();
+
+    if (category !== 'all') params.set('category', category);
+    if (key !== 'all') params.set('type', key);
     if (q) params.set('q', q);
 
     const qs = params.toString();
@@ -284,6 +314,7 @@ export default function ExplorePage() {
 
     return packages.filter((p) => {
       if (category !== 'all' && p.category !== category) return false;
+      if (type !== 'all' && p.package_type !== type) return false;
 
       const haystack = [p.title, p.destination, p.description, p.category, p.best_travel_months]
         .filter(Boolean)
@@ -292,7 +323,7 @@ export default function ExplorePage() {
 
       return terms.every((t) => haystack.includes(t));
     });
-  }, [packages, q, category]);
+  }, [packages, q, category, type]);
 
   const destinations = useMemo(() => {
     const map = new Map();
@@ -322,7 +353,7 @@ export default function ExplorePage() {
       .sort((a, b) => new Date(a.expires_at) - new Date(b.expires_at));
   }, [packages]);
 
-  const isSearching = q !== '' || category !== 'all';
+  const isSearching = q !== '' || category !== 'all' || type !== 'all';
 
 
 
@@ -413,6 +444,35 @@ export default function ExplorePage() {
 
 
 
+        {/* ---------- Package type filter (CHANGED) ---------- */}
+        <div className="flex flex-wrap items-center gap-2 mt-4" role="group" aria-label="Package type">
+
+          <span className="text-xs font-semibold text-ink-secondary mr-1">Package type</span>
+
+          {PACKAGE_TYPES.map(({ key, label }) => {
+            const active = type === key;
+
+            return (
+              <button
+                key={key}
+                type="button"
+                onClick={() => pickType(key)}
+                aria-pressed={active}
+                className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
+                  active
+                    ? 'border-sky-primary bg-sky-primary/10 text-sky-deep'
+                    : 'border-cloud-200 bg-white text-ink-secondary hover:border-ink-muted'
+                }`}
+              >
+                {label}
+              </button>
+            );
+          })}
+
+        </div>
+
+
+
         {loading ? (
           <p className="text-center text-sm text-ink-secondary mt-16">Loading packages…</p>
         ) : isSearching ? (
@@ -423,7 +483,11 @@ export default function ExplorePage() {
             <div className="flex flex-wrap items-end justify-between gap-2 mb-5">
 
               <h2 className="text-2xl font-bold text-ink-primary">
-                {q ? `Results for “${q}”` : `${CATEGORIES.find((c) => c.key === category)?.label} packages`}
+                {q
+                  ? `Results for “${q}”`
+                  : type !== 'all'
+                  ? `${PACKAGE_TYPES.find((t) => t.key === type)?.label} · ${CATEGORIES.find((c) => c.key === category)?.label || 'All packages'}`
+                  : `${CATEGORIES.find((c) => c.key === category)?.label} packages`}
               </h2>
 
               <p className="text-sm text-ink-muted">

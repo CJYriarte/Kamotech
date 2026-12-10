@@ -6,11 +6,11 @@ import { supabase } from '../../services/supabaseClient';
 import { useAuth } from '../../context/AuthContext';
 import { useCurrency } from '../../context/CurrencyContext';
 import Button from '../../components/common/Button';
-/* CHANGED: used for the inquiry when the travel date is less than 30 days away */
+/* CHANGED (stepR): used for the inquiry when the travel date is less than 30 days away */
 import AskQuestionModal from '../../components/customer/AskQuestionModal';
 import TravelerForm, { normalizeTravelers, travelersComplete } from '../../components/customer/TravelerForm';
 import { firstTravelerProblem, isInternationalPackage } from '../../utils/travelerDocs';
-/* CHANGED: rules for the 30 day payment deadline */
+/* CHANGED (stepR): rules for the 30 day payment deadline */
 import { getDaysLeft, canUseInstallments, getDueDates, friendlyBookingError } from '../../utils/installmentPlan';
 import {
   formatPeso,
@@ -57,6 +57,21 @@ function Section({ id, number, title, done, error, children }) {
 
 
 
+/*
+  CHANGED (SQL 30): the price of one traveler.
+  A departure date can have its own price. If it has none, the package price is used.
+  The database uses the same rule when it creates the booking.
+*/
+function priceFor(pkg, departure) {
+  if (departure && departure.price_per_pax !== null && departure.price_per_pax !== undefined) {
+    return Number(departure.price_per_pax);
+  }
+
+  return Number(pkg.price_per_pax);
+}
+
+
+
 export default function CheckoutPage() {
   const { packageId } = useParams();
   const [search] = useSearchParams();
@@ -78,12 +93,12 @@ export default function CheckoutPage() {
   const [promoId, setPromoId] = useState('');
   const [specialRequests, setSpecialRequests] = useState('');
 
-  /* CHANGED: the customer must agree to the Privacy Policy and the ID / passport collection */
+  /* CHANGED (stepL): the customer must agree to the Privacy Policy and the ID / passport collection */
   const [idConsent, setIdConsent] = useState(false);
 
   const [errors, setErrors] = useState({});
   const [submitError, setSubmitError] = useState('');
-  /* CHANGED: shows the inquiry window */
+  /* CHANGED (stepR): shows the inquiry window */
   const [showAsk, setShowAsk] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [booked, setBooked] = useState(null);
@@ -144,7 +159,8 @@ export default function CheckoutPage() {
     ? Math.max(1, Math.min(20, departure ? departure.slots_remaining : pkg.slots_remaining ?? 20))
     : 1;
 
-  const subtotal = pkg ? Number(pkg.price_per_pax) * pax : 0;
+  const unitPrice = pkg ? priceFor(pkg, departure) : 0;
+  const subtotal = unitPrice * pax;
   const selectedPromo = promos.find((p) => p.id === promoId) || null;
   const discount = selectedPromo ? calcDiscount(selectedPromo, subtotal) : 0;
   const total = subtotal - discount;
@@ -215,12 +231,12 @@ export default function CheckoutPage() {
       next.travelers = firstTravelerProblem(travelers, isInternational, tripDate);
     }
 
-    /* CHANGED: the special request must not be too long */
+    /* CHANGED (stepL): the special request must not be too long */
     if (specialRequests.trim().length > MAX_SPECIAL_REQUEST_LENGTH) {
       next.requests = 'Special requests must be ' + MAX_SPECIAL_REQUEST_LENGTH + ' characters or less.';
     }
 
-    /* CHANGED: the consent box must be ticked */
+    /* CHANGED (stepL): the consent box must be ticked */
     if (!idConsent) {
       next.consent = 'Please tick the box to agree before you confirm your booking.';
     }
@@ -397,7 +413,9 @@ export default function CheckoutPage() {
                           }`}
                         >
                           <span className="font-semibold block">{formatDate(d.departure_date)}</span>
-                          <span className="text-xs">{full ? 'Sold out' : `${d.slots_remaining} slot${d.slots_remaining === 1 ? '' : 's'} left`}</span>
+                          <span className="text-xs block">{full ? 'Sold out' : `${d.slots_remaining} slot${d.slots_remaining === 1 ? '' : 's'} left`}</span>
+                          {/* CHANGED: the price of this date */}
+                          <span className="text-xs font-semibold text-ink-primary block mt-0.5">{money(priceFor(pkg, d))} per person</span>
                         </button>
                       );
                     })}
@@ -471,7 +489,7 @@ export default function CheckoutPage() {
               ))}
             </div>
 
-            {/* CHANGED: the payment deadline rule, the due dates, and the inquiry link */}
+            {/* CHANGED (stepR): the payment deadline rule, the due dates, and the inquiry link */}
             <p className="text-xs text-ink-muted mb-3">
               Your full payment must be complete 30 days before the travel date.
             </p>
@@ -511,7 +529,7 @@ export default function CheckoutPage() {
 
 
 
-          {/* CHANGED: shows an error and has a maximum length */}
+          {/* CHANGED (stepL): shows an error and has a maximum length */}
           <Section id="section-requests" number={4} title="Special requests" done error={errors.requests}>
             <textarea
               rows={4}
@@ -525,7 +543,7 @@ export default function CheckoutPage() {
 
 
 
-          {/* CHANGED: NEW section. Consent for the Privacy Policy and for the ID / passport details */}
+          {/* CHANGED (stepL): NEW section. Consent for the Privacy Policy and for the ID / passport details */}
           <Section id="section-consent" number={5} title="Privacy and ID consent" done={idConsent} error={errors.consent}>
 
             <label className="flex items-start gap-2 text-sm text-ink-primary cursor-pointer">
@@ -578,7 +596,7 @@ export default function CheckoutPage() {
             </div>
 
             <div className="flex justify-between text-ink-secondary">
-              <span>{money(pkg.price_per_pax)} × {pax}</span>
+              <span>{money(unitPrice)} × {pax}</span>
               <span>{money(subtotal)}</span>
             </div>
 

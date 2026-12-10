@@ -5,10 +5,21 @@ import { supabase } from '../../services/supabaseClient';
 import { apiRequest } from '../../services/apiClient';
 import { useAuth } from '../../context/AuthContext';
 import Button from '../../components/common/Button';
+import { safeMessage } from '../../utils/safeError';
 
 
 
 const CATEGORIES = ['domestic', 'international', 'cruise', 'educational'];
+/*
+  CHANGED (package type): the choices in the form.
+  An empty key means a normal package, and it is saved as null.
+*/
+const PACKAGE_TYPES = [
+  { key: '', label: 'None (normal package)' },
+  { key: 'group_departure', label: 'Group Departure' },
+  { key: 'land_arrangement', label: 'Land Arrangement' },
+];
+
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
 const MAX_AI_IMAGE_BYTES = 8 * 1024 * 1024;
 
@@ -24,6 +35,7 @@ const TABS = [
 const EMPTY_FORM = {
   title: '', destination: '', category: 'domestic',
   travel_scope: 'local',
+  package_type: '',
   price_per_pax: '', duration_days: '',
   best_travel_months: '', expires_at: '',
   description: '', itinerary: '',
@@ -38,6 +50,28 @@ const inputClass =
 
 
 const toLines = (text) => text.split('\n').map((s) => s.trim()).filter(Boolean);
+
+
+
+/*
+  CHANGED: safe messages for saving. The user never sees database details
+  (table names or rule names). We only look at the raw text inside this function.
+*/
+const saveMessage = (err) => {
+  const text = typeof err?.message === 'string' ? err.message : '';
+
+  if (err?.code === '23514' && text.includes('slots')) {
+    return 'Slots remaining cannot be more than the total slots.';
+  }
+
+  return safeMessage(err, 'The package could not be saved. Please try again.');
+};
+
+const departureMessage = (err) => {
+  if (err?.code === '23505') return 'Two departures have the same date.';
+
+  return safeMessage(err, 'A departure date could not be saved.');
+};
 
 const imageUrl = (img) => (typeof img === 'string' ? img : img?.url);
 
@@ -109,7 +143,7 @@ export default function AdminPackageFormPage() {
     ]);
 
     if (pkgError || !pkg) {
-      setError(pkgError?.message || 'Package not found.');
+      setError(pkgError ? safeMessage(pkgError, 'The package could not be loaded.') : 'Package not found.');
       setLoading(false);
       return;
     }
@@ -120,6 +154,7 @@ export default function AdminPackageFormPage() {
       category: pkg.category || 'domestic',
       // Saan pupunta ang trip? (kung wala pa ang value, sundan ang category)
       travel_scope: pkg.travel_scope || (pkg.category === 'international' ? 'international' : 'local'),
+      package_type: pkg.package_type || '',
       price_per_pax: pkg.price_per_pax ?? '',
       duration_days: pkg.duration_days ?? '',
       best_travel_months: pkg.best_travel_months || '',
@@ -134,7 +169,13 @@ export default function AdminPackageFormPage() {
     });
 
     setImages((Array.isArray(pkg.images) ? pkg.images : []).map(imageUrl).filter(Boolean));
-    setDepartures((deps || []).map((d) => ({ ...d, existing: true, originalTotal: d.total_slots })));
+    /* CHANGED: every date shows a price. A date with no price of its own shows the package price. */
+    setDepartures((deps || []).map((d) => ({
+      ...d,
+      existing: true,
+      originalTotal: d.total_slots,
+      price_per_pax: d.price_per_pax ?? pkg.price_per_pax ?? '',
+    })));
     setCurrentStatus(pkg.status || 'draft');
     setLoading(false);
   };
@@ -266,7 +307,7 @@ export default function AdminPackageFormPage() {
         .upload(path, file, { contentType: file.type });
 
       if (uploadError) {
-        setError(`Upload failed: ${uploadError.message}`);
+        setError('The photo could not be uploaded. Please try again.');
         continue;
       }
 
@@ -289,7 +330,15 @@ export default function AdminPackageFormPage() {
   // ---------- Departures ----------
 
   const addDeparture = () =>
-    setDepartures((prev) => [...prev, { tempId: Date.now() + Math.random(), departure_date: '', total_slots: '', slots_remaining: '', existing: false }]);
+    /* CHANGED: a new date starts with the package price. The admin can change it. */
+    setDepartures((prev) => [...prev, {
+      tempId: Date.now() + Math.random(),
+      departure_date: '',
+      total_slots: '',
+      slots_remaining: '',
+      price_per_pax: form.price_per_pax,
+      existing: false,
+    }]);
 
   const updateDeparture = (index, patch) =>
     setDepartures((prev) => prev.map((d, i) => (i === index ? { ...d, ...patch } : d)));
@@ -314,10 +363,25 @@ export default function AdminPackageFormPage() {
     for (const d of departures) {
       if (!d.departure_date) return { tab: 'dates', message: 'Every departure needs a date.' };
       if (d.total_slots === '' || Number(d.total_slots) < 0) return { tab: 'dates', message: 'Every departure needs its number of slots.' };
+
+      /* CHANGED: every date needs its price */
+      if (d.price_per_pax === '' || d.price_per_pax === null || d.price_per_pax === undefined || Number(d.price_per_pax) < 0) {
+        return { tab: 'dates', message: 'Every departure needs its price.' };
+      }
     }
 
     const dates = departures.map((d) => d.departure_date);
     if (new Set(dates).size !== dates.length) return { tab: 'dates', message: 'Two departures have the same date.' };
+
+    /* CHANGED: package-level slots are only used when there are no dates. They must make sense. */
+    if (
+      departures.length === 0 &&
+      form.total_slots !== '' &&
+      form.slots_remaining !== '' &&
+      Number(form.slots_remaining) > Number(form.total_slots)
+    ) {
+      return { tab: 'dates', message: 'Slots remaining cannot be more than the total slots.' };
+    }
 
     return null;
   };
@@ -327,11 +391,13 @@ export default function AdminPackageFormPage() {
   const buildPayload = (status) => {
     const total = form.total_slots === '' ? null : Number(form.total_slots);
 
-    return {
+    const payload = {
       title: form.title.trim(),
       destination: form.destination.trim(),
       category: form.category,
       travel_scope: form.travel_scope,
+      /* CHANGED: only the two known types are saved. Anything else becomes null (normal package). */
+      package_type: PACKAGE_TYPES.some((t) => t.key !== '' && t.key === form.package_type) ? form.package_type : null,
       price_per_pax: Number(form.price_per_pax),
       duration_days: Number(form.duration_days),
       description: form.description,
@@ -341,11 +407,20 @@ export default function AdminPackageFormPage() {
       inclusions: toLines(form.inclusions),
       exclusions: toLines(form.exclusions),
       images,
-      total_slots: total,
-      slots_remaining: form.slots_remaining === '' ? total : Number(form.slots_remaining),
       is_active: status === 'published' ? true : form.is_active,
       status,
     };
+
+    /*
+      CHANGED: when the package has departure dates, every date has its own slots.
+      So the package-level slots are not sent, and the saved values stay as they are.
+    */
+    if (departures.length === 0) {
+      payload.total_slots = total;
+      payload.slots_remaining = form.slots_remaining === '' ? total : Number(form.slots_remaining);
+    }
+
+    return payload;
   };
 
 
@@ -370,7 +445,7 @@ export default function AdminPackageFormPage() {
 
       if (updateError) {
         setSaving(false);
-        setError(updateError.message);
+        setError(saveMessage(updateError));
         return;
       }
     } else {
@@ -378,7 +453,7 @@ export default function AdminPackageFormPage() {
 
       if (insertError) {
         setSaving(false);
-        setError(insertError.message);
+        setError(saveMessage(insertError));
         return;
       }
 
@@ -392,7 +467,7 @@ export default function AdminPackageFormPage() {
 
     for (const removedId of removedDepartureIds) {
       const { error: delError } = await supabase.from('package_departures').delete().eq('id', removedId);
-      if (delError) departureErrors.push(`Could not remove a departure: ${delError.message}`);
+      if (delError) departureErrors.push('A departure date could not be removed.');
     }
 
     for (const d of departures) {
@@ -405,10 +480,15 @@ export default function AdminPackageFormPage() {
         if (diff !== 0 || d.departure_date) {
           const { error: depError } = await supabase
             .from('package_departures')
-            .update({ departure_date: d.departure_date, total_slots: total, slots_remaining: Math.min(remaining, total) })
+            .update({
+              departure_date: d.departure_date,
+              total_slots: total,
+              slots_remaining: Math.min(remaining, total),
+              price_per_pax: Number(d.price_per_pax),
+            })
             .eq('id', d.id);
 
-          if (depError) departureErrors.push(depError.message);
+          if (depError) departureErrors.push(departureMessage(depError));
         }
       } else {
         const { error: depError } = await supabase.from('package_departures').insert({
@@ -416,9 +496,10 @@ export default function AdminPackageFormPage() {
           departure_date: d.departure_date,
           total_slots: total,
           slots_remaining: total,
+          price_per_pax: Number(d.price_per_pax),
         });
 
-        if (depError) departureErrors.push(depError.message);
+        if (depError) departureErrors.push(departureMessage(depError));
       }
     }
 
@@ -559,8 +640,15 @@ export default function AdminPackageFormPage() {
               </select>
             </Field>
 
+            {/* CHANGED: optional package type. If it is left as None, the package stays a normal package. */}
+            <Field label="Package type" hint="Optional. Leave it as None for a normal package. Customers can filter packages by this type.">
+              <select name="package_type" value={form.package_type} onChange={handleChange} className={inputClass}>
+                {PACKAGE_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
+              </select>
+            </Field>
+
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Price per person (₱)" required>
+              <Field label="Price per person (₱)" required hint="The main price of the package. Each departure date can have its own price in the Dates tab.">
                 <input name="price_per_pax" type="number" min="0" step="0.01" value={form.price_per_pax} onChange={handleChange} className={inputClass} />
               </Field>
 
@@ -671,7 +759,7 @@ export default function AdminPackageFormPage() {
           <>
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm text-ink-secondary">
-                Add the dates customers can choose from. Each date has its own slots.
+                Add the dates customers can choose from. Each date has its own slots and its own price. A new date starts with the package price.
               </p>
 
               <Button variant="secondary" size="sm" onClick={addDeparture}>
@@ -686,7 +774,7 @@ export default function AdminPackageFormPage() {
             ) : (
               <div className="space-y-2">
                 {departures.map((d, i) => (
-                  <div key={d.id || d.tempId} className="grid grid-cols-[1fr_1fr_auto] sm:grid-cols-[1fr_1fr_1fr_auto] gap-3 items-end">
+                  <div key={d.id || d.tempId} className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_1fr_auto_auto] gap-3 items-end">
 
                     <Field label={i === 0 ? 'Departure date' : ''}>
                       <input type="date" value={d.departure_date} onChange={(e) => updateDeparture(i, { departure_date: e.target.value })} className={inputClass} />
@@ -694,6 +782,18 @@ export default function AdminPackageFormPage() {
 
                     <Field label={i === 0 ? 'Total slots' : ''}>
                       <input type="number" min="0" value={d.total_slots} onChange={(e) => updateDeparture(i, { total_slots: e.target.value })} className={inputClass} />
+                    </Field>
+
+                    {/* CHANGED: the price of this date */}
+                    <Field label={i === 0 ? 'Price per person (₱)' : ''}>
+                      <input
+                        type="number"
+                        min="0"
+                        step="0.01"
+                        value={d.price_per_pax}
+                        onChange={(e) => updateDeparture(i, { price_per_pax: e.target.value })}
+                        className={inputClass}
+                      />
                     </Field>
 
                     <div className="hidden sm:block text-xs text-ink-muted pb-3">
@@ -735,6 +835,7 @@ export default function AdminPackageFormPage() {
                 ['Destination', form.destination],
                 ['Category', form.category],
                 ['Trip location', form.travel_scope === 'international' ? 'Outside the Philippines (passport)' : 'Inside the Philippines (government ID)'],
+                ['Package type', (PACKAGE_TYPES.find((t) => t.key === form.package_type) || PACKAGE_TYPES[0]).label],
                 ['Price per person', form.price_per_pax !== '' ? `₱${Number(form.price_per_pax).toLocaleString()}` : ''],
                 ['Duration', form.duration_days ? `${form.duration_days} days` : ''],
                 ['Best months', form.best_travel_months],

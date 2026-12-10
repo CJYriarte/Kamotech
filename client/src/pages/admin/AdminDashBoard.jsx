@@ -419,7 +419,7 @@ export default function AdminDashboard() {
 
 
   return (
-    <div className="p-4 lg:p-5 space-y-5">
+    <div className="staff-dashboard p-4 lg:p-5 space-y-5">
 
       <div>
         <h1 className="text-2xl font-bold text-navy-main">Admin Operations Dashboard</h1>
@@ -430,7 +430,7 @@ export default function AdminDashboard() {
 
 
 
-      <div className="grid grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div className="grid grid-cols-2 md:grid-cols-3 2xl:grid-cols-6 gap-4">
         <StatCard label="Pending bookings" value={loading ? '…' : stats.pendingBookings} accent="border-amber-400" to="/admin/bookings" />
         <StatCard label="Payments to review" value={loading ? '…' : stats.toReview} accent="border-violet-400" to="/admin/bookings" />
         <StatCard label="Overdue payments" value={loading ? '…' : stats.overdue} accent="border-rose-400" to="/admin/bookings" />

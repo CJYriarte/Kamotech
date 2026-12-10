@@ -7,7 +7,7 @@ import {
   Ship,
   GraduationCap,
   LayoutGrid,
-  Sparkles,
+  Compass,
   ChevronLeft,
   ChevronRight,
 } from 'lucide-react';
@@ -84,7 +84,7 @@ function Section({ title, seeMoreTo, children }) {
         <h2 className="text-2xl font-bold text-ink-primary">{title}</h2>
 
         {seeMoreTo && (
-          <Link to={seeMoreTo} className="text-sm underline text-ink-primary hover:text-sky-primary">
+          <Link to={seeMoreTo} className="text-sm font-semibold text-sky-deep hover:underline">
             See more
           </Link>
         )}
@@ -358,7 +358,7 @@ export default function ExplorePage() {
 
 
   const renderCard = (pkg, fixedWidth = true) => (
-    <div key={pkg.id} className={fixedWidth ? 'w-[232px] shrink-0' : ''}>
+    <div key={pkg.id} className={fixedWidth ? 'catalog-tile shrink-0' : ''}>
       <PackageCard
         pkg={pkg}
         onSelect={openPackage}
@@ -371,22 +371,27 @@ export default function ExplorePage() {
 
 
   return (
-    <div className="bg-white min-h-screen pb-20">
+    <div className="explore-page min-h-screen pb-20">
 
       {/* ---------- Hero ---------- */}
-      <section className="relative h-[300px] bg-cover bg-center" style={{ backgroundImage: `url(${bgHome})` }}>
+      <section className="discovery-hero">
 
-        <div className="absolute inset-0 bg-gradient-to-r from-navy-main/80 via-navy-main/40 to-transparent" />
+        <img className="discovery-art" src={bgHome} alt="" fetchpriority="high" />
 
-        <div className="relative z-10 max-w-5xl mx-auto px-4 h-full flex flex-col justify-center">
+        <div className="discovery-intro">
 
-          <h1 className="text-4xl md:text-5xl font-black text-white">Your next journey starts here</h1>
+          <h1>
+            <span>Explore more,</span>
+            <em>Fly High</em>
+            <span>with <strong>SkySurfers</strong></span>
+            <span className="agency-line">Travel and Tours</span>
+          </h1>
 
-          <p className="text-white/90 text-sm md:text-base mt-2 max-w-xl">
-            Handcrafted pilgrimage tours, leisure escapes and educational trips, ready to book.
+          <p className="discovery-description">
+            Discover tours and cruises across the Philippines and around the world.
           </p>
 
-          <form onSubmit={submitHeroSearch} className="mt-6 flex items-center bg-white rounded-lg p-1.5 max-w-3xl shadow-softLg">
+          <form onSubmit={submitHeroSearch} className="discovery-search">
 
             <Search className="w-5 h-5 text-ink-muted ml-3 shrink-0" />
 
@@ -394,7 +399,7 @@ export default function ExplorePage() {
               type="text"
               value={heroSearch}
               onChange={(e) => setHeroSearch(e.target.value)}
-              placeholder="Search destinations or packages, e.g. Boracay"
+              aria-label="Search destinations or packages" placeholder="Destination"
               className="flex-1 min-w-0 px-3 py-2.5 text-sm text-navy-main placeholder-ink-muted focus:outline-none"
             />
 
@@ -410,10 +415,10 @@ export default function ExplorePage() {
 
 
 
-      <div className="max-w-5xl mx-auto px-4">
+      <div className="site-width">
 
         {/* ---------- Category boxes ---------- */}
-        <div className="grid grid-cols-3 md:grid-cols-6 gap-3 md:gap-4 mt-7">
+        <div className="category-strip" role="group" aria-label="Browse trips">
 
           {CATEGORIES.map(({ key, label, icon: Icon }) => {
             const active = category === key;
@@ -421,12 +426,11 @@ export default function ExplorePage() {
             return (
               <button
                 key={key}
+                aria-pressed={active}
                 onClick={() => pickCategory(key)}
-                className={`flex flex-col items-center justify-center gap-2 h-20 rounded-lg border bg-white text-xs font-medium transition-colors ${
-                  active ? 'border-sky-primary text-sky-primary' : 'border-cloud-200 text-ink-primary hover:border-ink-muted'
-                }`}
+                className="transition-colors"
               >
-                <Icon className={`w-6 h-6 ${active ? 'text-sky-primary' : 'text-sky-primary'}`} />
+                <Icon aria-hidden="true" />
                 {label}
               </button>
             );
@@ -434,9 +438,9 @@ export default function ExplorePage() {
 
           <Link
             to="/trip-matcher"
-            className="flex flex-col items-center justify-center gap-2 h-20 rounded-lg border border-amber-200 bg-amber-50 text-xs font-semibold text-amber-700 hover:border-amber-400 transition-colors"
+            className="transition-colors"
           >
-            <Sparkles className="w-6 h-6" />
+            <Compass className="w-6 h-6" />
             Find My Trip
           </Link>
 
@@ -458,9 +462,9 @@ export default function ExplorePage() {
                 type="button"
                 onClick={() => pickType(key)}
                 aria-pressed={active}
-                className={`px-3.5 py-1.5 rounded-full border text-xs font-semibold transition-colors ${
+                className={`min-h-[44px] px-4 py-2 rounded-full border text-sm font-semibold transition-colors ${
                   active
-                    ? 'border-sky-primary bg-sky-primary/10 text-sky-deep'
+                    ? 'border-sky-primary bg-sky-primary text-white'
                     : 'border-cloud-200 bg-white text-ink-secondary hover:border-ink-muted'
                 }`}
               >
@@ -474,7 +478,7 @@ export default function ExplorePage() {
 
 
         {loading ? (
-          <p className="text-center text-sm text-ink-secondary mt-16">Loading packages…</p>
+          <p role="status" className="catalog-status">Loading packages…</p>
         ) : isSearching ? (
 
           /* ---------- Search / category results ---------- */
@@ -498,15 +502,15 @@ export default function ExplorePage() {
             </div>
 
             {filtered.length === 0 ? (
-              <div className="border border-cloud-200 rounded-xl p-10 text-center">
-                <p className="text-ink-secondary text-sm mb-3">No packages match that search.</p>
+              <div className="catalog-status">
+                <p className="text-ink-secondary text-sm mb-3">No packages match your filters.</p>
 
                 <Link to="/trip-matcher" className="text-sm font-semibold text-amber-700 hover:underline">
-                  ✨ Describe your dream trip in Find My Trip
+                  Find My Trip
                 </Link>
               </div>
             ) : (
-              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-x-4 gap-y-8">
+              <div className="catalog-grid">
                 {filtered.map((pkg) => renderCard(pkg, false))}
               </div>
             )}
@@ -514,7 +518,7 @@ export default function ExplorePage() {
           </section>
 
         ) : packages.length === 0 ? (
-          <p className="text-center text-sm text-ink-secondary mt-16">No packages are available yet. Please check back soon.</p>
+          <p className="catalog-status">No packages are available right now. Please check back soon.</p>
         ) : (
           <>
 
@@ -574,9 +578,9 @@ export default function ExplorePage() {
 
 
 
-            {/* ---------- Where to next? ---------- */}
+            {/* ---------- Destinations ---------- */}
             {destinations.length > 0 && (
-              <Section title="Where to next?" seeMoreTo="/packages">
+              <Section title="Destinations" seeMoreTo="/packages">
                 <ScrollRow>
                   {destinations.map((dest, i) => (
                     <button

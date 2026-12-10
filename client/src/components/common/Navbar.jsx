@@ -1,9 +1,10 @@
 import React, { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { Sparkles, User, LogOut, Settings, Search } from 'lucide-react';
+import { Compass, ChevronDown, User, LogOut, Settings, Search } from 'lucide-react';
 import { useAuth } from '../../context/AuthContext';
 import logo from '../../assets/branding/logo.png';
 import NotificationBell from './NotificationBell';
+import SkyBotLauncher from './SkyBotLauncher';
 import CurrencySwitcher from './CurrencySwitcher';
 
 
@@ -63,24 +64,26 @@ export default function Navbar() {
 
 
   return (
-    <header className="bg-white sticky top-0 z-40">
+    <header className="site-header bg-white sticky top-0 z-40">
 
       {/* Row 1 */}
       <div className="border-b border-cloud-200">
-        <div className="max-w-5xl mx-auto px-4 h-14 flex items-center justify-between gap-4">
+        <div className="site-width h-14 flex items-center justify-between gap-4">
 
           <div className="flex items-center gap-4 min-w-0">
 
-            <Link to="/" className="shrink-0">
-              <img src={logo} alt="SkySurfers Travel and Tours" className="h-9 w-auto" />
+            <Link to="/" className="brand-lockup shrink-0">
+              <img src={logo} alt="SkySurfers Travel and Tours" width="86" height="86" className="brand-logo" />
+              <span aria-hidden="true" className="brand-name">SkySurfers<small>Travel and Tours</small></span>
             </Link>
 
             {showSearch && (
-              <form onSubmit={handleSearch} className="hidden sm:flex items-center bg-cloud-100 rounded-full pl-4 pr-2 w-56 md:w-72">
+              <form onSubmit={handleSearch} className="hidden lg:flex items-center bg-cloud-100 rounded-full pl-4 pr-2 w-56 md:w-72">
                 <input
                   type="text"
                   value={query}
                   onChange={(e) => setQuery(e.target.value)}
+                  aria-label="Search destinations or packages"
                   placeholder="Search destinations or packages"
                   className="bg-transparent flex-1 min-w-0 py-2 text-xs text-navy-main placeholder-ink-muted focus:outline-none"
                 />
@@ -96,6 +99,7 @@ export default function Navbar() {
 
           <div className="flex items-center gap-4 text-xs font-medium text-ink-primary shrink-0">
 
+            {isHome && <SkyBotLauncher />}
             <CurrencySwitcher />
 
             {user ? (
@@ -103,7 +107,7 @@ export default function Navbar() {
 
                 <NotificationBell />
 
-                <Link to="/profile" className="p-1.5 text-ink-muted hover:text-sky-primary transition-colors" title="Profile Settings">
+                <Link to="/profile" className="p-1.5 text-ink-muted hover:text-sky-primary transition-colors" aria-label="Profile settings" title="Profile Settings">
                   <Settings className="w-5 h-5" />
                 </Link>
 
@@ -112,7 +116,7 @@ export default function Navbar() {
                   className="flex items-center gap-2 text-xs bg-cloud-100 hover:bg-cloud-200 px-3 py-1.5 rounded-full text-navy-main transition-all"
                 >
                   <User className="w-4 h-4 text-sky-primary" />
-                  <span className="max-w-[8rem] truncate">{profile?.full_name || 'Account'}</span>
+                  <span className="account-name max-w-[8rem] truncate">{profile?.full_name || 'Account'}</span>
                 </Link>
 
                 <button onClick={signOut} className="p-1.5 text-ink-muted hover:text-brand-red transition-colors" title="Sign Out">
@@ -142,25 +146,41 @@ export default function Navbar() {
 
 
 
-      {/* Row 2 */}
+      {!isHome && (
       <div className="border-b border-cloud-200">
-        <div className="max-w-5xl mx-auto px-4 h-10 flex items-center gap-6 overflow-x-auto whitespace-nowrap text-xs font-medium text-ink-primary">
+        <div className="site-width customer-nav">
 
+          <details className="destination-menu" key={location.key}
+            onKeyDown={(event) => {
+              if (event.key === 'Escape') {
+                event.currentTarget.open = false;
+                event.currentTarget.querySelector('summary').focus();
+              }
+            }}>
+            <summary>Packages <ChevronDown size={15} aria-hidden="true" /></summary>
+            <nav aria-label="Trip categories">
+              {SUB_LINKS.map((link) => (
+                <Link key={link.to} to={link.to}>{link.label}</Link>
+              ))}
+            </nav>
+          </details>
           {SUB_LINKS.map((link) => (
-            <Link key={link.to} to={link.to} className="hover:text-sky-primary transition-colors">
+            <Link key={link.to} to={link.to} aria-current={(location.pathname + location.search === link.to || (location.pathname === '/' && link.to === '/packages')) ? 'page' : undefined} className="nav-destination hover:text-sky-primary transition-colors">
               {link.label}
             </Link>
           ))}
 
-          <span className="h-4 w-px bg-cloud-200" />
+          <span className="nav-divider h-4 w-px bg-cloud-200" />
 
-          <Link to="/trip-matcher" className="flex items-center gap-1.5 text-amber-600 hover:text-amber-700 font-semibold transition-colors">
-            <Sparkles className="w-4 h-4" />
+          <Link to="/trip-matcher" className="matcher-link">
+            <Compass size={17} aria-hidden="true" />
             Find My Trip
           </Link>
+          <SkyBotLauncher />
 
         </div>
       </div>
+      )}
 
     </header>
   );

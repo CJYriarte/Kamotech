@@ -289,7 +289,7 @@ export default function PayInstallmentPage() {
 
 
   return (
-    <div className="max-w-4xl mx-auto">
+    <div className="proof-page max-w-4xl mx-auto">
 
       <nav className="text-sm text-ink-secondary mb-4">
         <Link to="/dashboard" className="hover:text-sky-primary">My bookings</Link>
@@ -372,7 +372,7 @@ export default function PayInstallmentPage() {
                     <button
                       key={m.key}
                       type="button"
-                      onClick={() => setMethod(m.key)}
+                      aria-pressed={method === m.key} onClick={() => setMethod(m.key)}
                       className={`text-left rounded-xl border p-4 transition-colors ${
                         method === m.key
                           ? 'border-sky-primary bg-sky-primary/10'
@@ -452,43 +452,43 @@ export default function PayInstallmentPage() {
 
                       <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                         <div>
-                          <label className="text-xs text-ink-muted block mb-1">Your full name</label>
-                          <input type="text" readOnly value={profile?.full_name || ''} className={inputClass + ' bg-cloud-50'} />
+                          <label htmlFor="bank-your-full-name" className="text-xs text-ink-muted block mb-1">Your full name</label>
+                          <input id="bank-your-full-name" type="text" readOnly value={profile?.full_name || ''} className={inputClass + ' bg-cloud-50'} />
                         </div>
 
                         <div>
-                          <label className="text-xs text-ink-muted block mb-1">Email address</label>
-                          <input type="text" readOnly value={user?.email || ''} className={inputClass + ' bg-cloud-50'} />
+                          <label htmlFor="bank-email-address" className="text-xs text-ink-muted block mb-1">Email address</label>
+                          <input id="bank-email-address" type="text" readOnly value={user?.email || ''} className={inputClass + ' bg-cloud-50'} />
                         </div>
 
                         <div>
-                          <label className="text-xs text-ink-muted block mb-1">Phone number</label>
-                          <input type="text" readOnly value={profile?.contact_number || ''} className={inputClass + ' bg-cloud-50'} />
+                          <label htmlFor="bank-phone-number" className="text-xs text-ink-muted block mb-1">Phone number</label>
+                          <input id="bank-phone-number" type="text" readOnly value={profile?.contact_number || ''} className={inputClass + ' bg-cloud-50'} />
                         </div>
 
                         <div>
-                          <label className="text-xs text-ink-muted block mb-1">Booking reference number</label>
-                          <input type="text" readOnly value={booking?.reference_no || ''} className={inputClass + ' bg-cloud-50 font-mono'} />
+                          <label htmlFor="bank-booking-reference-number" className="text-xs text-ink-muted block mb-1">Booking reference number</label>
+                          <input id="bank-booking-reference-number" type="text" readOnly value={booking?.reference_no || ''} className={inputClass + ' bg-cloud-50 font-mono'} />
                         </div>
 
                         <div>
-                          <label className="text-xs text-ink-muted block mb-1">Destination</label>
-                          <input type="text" readOnly value={pkg?.destination || ''} className={inputClass + ' bg-cloud-50'} />
+                          <label htmlFor="bank-destination" className="text-xs text-ink-muted block mb-1">Destination</label>
+                          <input id="bank-destination" type="text" readOnly value={pkg?.destination || ''} className={inputClass + ' bg-cloud-50'} />
                         </div>
 
                         <div>
-                          <label className="text-xs text-ink-muted block mb-1">Travel date</label>
-                          <input type="text" readOnly value={formatDate(booking?.travel_date)} className={inputClass + ' bg-cloud-50'} />
+                          <label htmlFor="bank-travel-date" className="text-xs text-ink-muted block mb-1">Travel date</label>
+                          <input id="bank-travel-date" type="text" readOnly value={formatDate(booking?.travel_date)} className={inputClass + ' bg-cloud-50'} />
                         </div>
 
                         <div>
-                          <label className="text-xs text-ink-muted block mb-1">Payment amount (PHP)</label>
-                          <input type="text" readOnly value={formatPeso(installment.amount_due)} className={inputClass + ' bg-cloud-50'} />
+                          <label htmlFor="bank-payment-amount-php" className="text-xs text-ink-muted block mb-1">Payment amount (PHP)</label>
+                          <input id="bank-payment-amount-php" type="text" readOnly value={formatPeso(installment.amount_due)} className={inputClass + ' bg-cloud-50'} />
                         </div>
 
                         <div>
-                          <label className="text-xs text-ink-muted block mb-1">Payment method</label>
-                          <input type="text" readOnly value="Bank transfer" className={inputClass + ' bg-cloud-50'} />
+                          <label htmlFor="bank-payment-method" className="text-xs text-ink-muted block mb-1">Payment method</label>
+                          <input id="bank-payment-method" type="text" readOnly value="Bank transfer" className={inputClass + ' bg-cloud-50'} />
                         </div>
                       </div>
 
@@ -497,11 +497,11 @@ export default function PayInstallmentPage() {
 
                         <div className="grid grid-cols-2 gap-3">
                           <div>
-                            <input type="text" value={senderFirst} maxLength={50} onChange={(e) => setSenderFirst(e.target.value)} placeholder="First name" className={inputClass} />
+                            <input type="text" aria-label="Sender first name" value={senderFirst} maxLength={50} onChange={(e) => setSenderFirst(e.target.value)} placeholder="First name" className={inputClass} />
                           </div>
 
                           <div>
-                            <input type="text" value={senderLast} maxLength={50} onChange={(e) => setSenderLast(e.target.value)} placeholder="Last name" className={inputClass} />
+                            <input type="text" aria-label="Sender last name" value={senderLast} maxLength={50} onChange={(e) => setSenderLast(e.target.value)} placeholder="Last name" className={inputClass} />
                           </div>
                         </div>
 
@@ -509,18 +509,18 @@ export default function PayInstallmentPage() {
                       </div>
 
                       <div>
-                        <label className="text-xs text-ink-muted block mb-1">Date of the transfer *</label>
-                        <input type="date" value={transferDate} min={dateText(60)} max={dateText(0)} onChange={(e) => setTransferDate(e.target.value)} className={inputClass} />
+                        <label htmlFor="bank-date-of-the-transfer" className="text-xs text-ink-muted block mb-1">Date of the transfer *</label>
+                        <input id="bank-date-of-the-transfer" type="date" value={transferDate} min={dateText(60)} max={dateText(0)} onChange={(e) => setTransferDate(e.target.value)} className={inputClass} />
                         <p className="text-xs text-ink-muted mt-1">Not in the future and not older than 60 days.</p>
                       </div>
                     </>
                   )}
 
                   <div>
-                    <label className="text-xs text-ink-muted block mb-1">{method === 'bank_transfer' ? 'Bank reference or deposit slip number *' : 'Reference number *'}</label>
+                    <label htmlFor="payment-reference" className="text-xs text-ink-muted block mb-1">{method === 'bank_transfer' ? 'Bank reference or deposit slip number *' : 'Reference number *'}</label>
                     <input
                       type="text"
-                      value={reference}
+                      id="payment-reference" value={reference}
                       onChange={(e) => setReference(e.target.value)}
                       placeholder="The reference / transaction number from your receipt"
                       maxLength={REFERENCE_MAX}
@@ -533,7 +533,7 @@ export default function PayInstallmentPage() {
                   <div>
                     <label className="text-xs text-ink-muted block mb-1">{method === 'bank_transfer' ? 'Photo of the bank receipt or deposit slip *' : 'Photo or screenshot of the payment *'}</label>
 
-                    <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-cloud-200 hover:border-sky-primary rounded-xl p-6 cursor-pointer transition-colors text-center">
+                    <label className="proof-picker relative flex flex-col items-center justify-center gap-2 border-2 border-dashed border-cloud-200 hover:border-sky-primary rounded-xl p-6 cursor-pointer transition-colors text-center">
                       {preview ? (
                         <img src={preview} alt="Proof preview" className="max-h-48 rounded-lg" />
                       ) : file ? (
@@ -543,10 +543,10 @@ export default function PayInstallmentPage() {
                       )}
 
                       <span className="text-sm text-ink-secondary">
-                        {file ? file.name : 'Click to choose a file (JPG, PNG, WEBP or PDF, up to 5 MB)'}
+                        {file ? file.name : 'Choose a JPG, PNG, WEBP or PDF up to 5 MB'}
                       </span>
 
-                      <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" onChange={handleFile} className="hidden" />
+                      <input type="file" accept="image/jpeg,image/png,image/webp,application/pdf" aria-label="Choose payment proof" onChange={handleFile} className="sr-only" />
                     </label>
                   </div>
 
@@ -556,7 +556,7 @@ export default function PayInstallmentPage() {
 
 
               {error && (
-                <p className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{error}</p>
+                <p role="alert" className="text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{error}</p>
               )}
 
               <div className="flex justify-end gap-2 pt-2 border-t border-cloud-200">

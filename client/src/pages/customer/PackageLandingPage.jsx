@@ -220,12 +220,12 @@ export default function PackageLandingPage() {
 
 
   if (loading) {
-    return <div className="max-w-5xl mx-auto px-4 py-24 text-center text-ink-secondary text-sm">Loading package…</div>;
+    return <div className="site-width py-24 text-center text-ink-secondary text-sm">Loading package…</div>;
   }
 
   if (notFound || !pkg) {
     return (
-      <div className="max-w-5xl mx-auto px-4 py-24 text-center">
+      <div className="site-width py-24 text-center">
         <h1 className="text-2xl font-bold text-navy-main mb-2">Package not found</h1>
         <p className="text-ink-secondary text-sm mb-6">It may have been unpublished or removed.</p>
         <Link to="/packages" className="text-sky-primary font-semibold hover:underline">
@@ -262,15 +262,15 @@ export default function PackageLandingPage() {
 
   const total = Number(pkg.price_per_pax) * pax;
 
-  // Gallery always has 5 tiles; missing photos show a soft placeholder
+  // Preserve image indexes for the lightbox.
   const tiles = [0, 1, 2, 3, 4].map((i) => images[i] || null);
 
 
 
   return (
-    <div className="bg-white pb-28 lg:pb-16">
+    <div className="package-page bg-white pb-28 lg:pb-16">
 
-      <div className="max-w-5xl mx-auto px-4">
+      <div className="site-width">
 
         {/* Breadcrumb */}
         <nav className="text-sm text-ink-secondary py-4 flex flex-wrap items-center gap-1">
@@ -286,7 +286,7 @@ export default function PackageLandingPage() {
 
 
         {/* Gallery mosaic */}
-        <div className="grid grid-cols-4 grid-rows-2 gap-2 h-[240px] md:h-[300px] rounded-xl overflow-hidden mb-6">
+        <div className={`package-gallery gallery-count-${Math.min(images.length, 5)} grid grid-cols-4 grid-rows-2 gap-2 h-[240px] md:h-[300px] rounded-xl overflow-hidden mb-6`}>
           {tiles.map((src, index) => {
             const big = index === 0;
 
@@ -320,21 +320,21 @@ export default function PackageLandingPage() {
 
 
 
-        <div className="grid grid-cols-1 lg:grid-cols-[1fr_266px] gap-8 items-start">
+        <div className="grid grid-cols-1 lg:grid-cols-[minmax(0,1fr)_300px] gap-8 items-start">
 
           {/* ================= Left column ================= */}
           <div className="min-w-0">
 
-            <h1 className="text-2xl md:text-[28px] leading-tight font-bold text-ink-primary">{pkg.title}</h1>
+            <h1 className="editorial-title">{pkg.title}</h1>
 
             <span className="inline-block mt-3 text-xs font-semibold bg-sky-primary/10 text-sky-deep px-2.5 py-1 rounded capitalize">
               {pkg.category} package
             </span>
 
-            <div className="flex items-center justify-between mt-4">
-              <p className="text-sm text-ink-secondary">{pkg.destination}</p>
+            <div className="flex flex-wrap gap-3 items-center justify-between mt-3">
+              <p className="text-base font-semibold text-ink-secondary">{pkg.destination}</p>
 
-              <button onClick={toggleFavorite} className="flex items-center gap-1.5 text-sm text-ink-secondary hover:text-brand-red transition-colors">
+              <button aria-pressed={isFavorite} onClick={toggleFavorite} className="flex items-center gap-1.5 text-sm text-ink-secondary hover:text-brand-red transition-colors">
                 <Heart className={`w-4 h-4 ${isFavorite ? 'fill-brand-red text-brand-red' : ''}`} />
                 Save to wishlist
               </button>
@@ -343,7 +343,7 @@ export default function PackageLandingPage() {
 
 
             {/* Info rows */}
-            <div className="mt-5 space-y-4 text-sm">
+            <div className="package-facts text-sm">
 
               <div className="flex items-start gap-3">
                 <Clock className="w-5 h-5 text-ink-secondary shrink-0" />
@@ -385,7 +385,7 @@ export default function PackageLandingPage() {
 
 
             {/* Section tabs */}
-            <div className="sticky top-[97px] z-30 bg-white border-b border-cloud-200 mt-8 -mx-4 px-4 overflow-x-auto">
+            <div className="package-tabs sticky top-[97px] z-30 bg-white border-b border-cloud-200 mt-8 -mx-4 px-4 overflow-x-auto">
               <div className="flex gap-7">
                 {TABS.map((tab) => (
                   <button
@@ -437,6 +437,7 @@ export default function PackageLandingPage() {
                             return (
                               <button
                                 key={d.id}
+                                aria-pressed={active}
                                 disabled={full}
                                 onClick={() => chooseDeparture(d)}
                                 className={`px-4 py-2 rounded-xl border text-left transition-colors ${
@@ -458,7 +459,7 @@ export default function PackageLandingPage() {
                       ) : (
                         <div>
                           <input
-                            type="date"
+                            aria-label="Travel date" type="date"
                             min={localToday()}
                             value={travelDate}
                             onChange={(e) => setTravelDate(e.target.value)}
@@ -478,7 +479,7 @@ export default function PackageLandingPage() {
                         <button
                           type="button"
                           onClick={() => setPax((p) => Math.max(1, p - 1))}
-                          disabled={pax <= 1}
+                          aria-label="Remove one traveler" disabled={pax <= 1}
                           className="px-4 py-2.5 text-ink-secondary hover:bg-cloud-100 disabled:opacity-40"
                         >
                           <Minus className="w-4 h-4" />
@@ -489,7 +490,7 @@ export default function PackageLandingPage() {
                         <button
                           type="button"
                           onClick={() => setPax((p) => Math.min(maxPax, p + 1))}
-                          disabled={pax >= maxPax}
+                          aria-label="Add one traveler" disabled={pax >= maxPax}
                           className="px-4 py-2.5 text-ink-secondary hover:bg-cloud-100 disabled:opacity-40"
                         >
                           <Plus className="w-4 h-4" />
@@ -651,7 +652,7 @@ export default function PackageLandingPage() {
 
 
       {/* Mobile bottom bar */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-cloud-200 px-4 py-3 flex items-center justify-between gap-3 shadow-softLg">
+      <div className="booking-actions lg:hidden fixed bottom-0 inset-x-0 z-40 bg-white border-t border-cloud-200 px-4 py-3 flex items-center justify-between gap-3 shadow-softLg">
         <div>
           <span className="text-xs text-ink-muted">From</span>
           <p className="text-lg font-black text-ink-primary leading-none">{money(pkg.price_per_pax)}</p>
@@ -671,12 +672,12 @@ export default function PackageLandingPage() {
       {lightboxIndex !== null && images.length > 0 && (
         <div className="fixed inset-0 z-[70] bg-navy-main/90 flex items-center justify-center p-4" onClick={() => setLightboxIndex(null)}>
 
-          <button className="absolute top-4 right-4 p-2 text-white" onClick={() => setLightboxIndex(null)}>
+          <button aria-label="Close photo" className="absolute top-4 right-4 p-2 text-white" onClick={() => setLightboxIndex(null)}>
             <X className="w-6 h-6" />
           </button>
 
           <button
-            className="absolute left-4 p-2 text-white"
+            aria-label="Previous photo" className="absolute left-4 p-2 text-white"
             onClick={(e) => { e.stopPropagation(); setLightboxIndex((i) => (i - 1 + images.length) % images.length); }}
           >
             <ChevronLeft className="w-8 h-8" />
@@ -690,7 +691,7 @@ export default function PackageLandingPage() {
           />
 
           <button
-            className="absolute right-4 p-2 text-white"
+            aria-label="Next photo" className="absolute right-4 p-2 text-white"
             onClick={(e) => { e.stopPropagation(); setLightboxIndex((i) => (i + 1) % images.length); }}
           >
             <ChevronRight className="w-8 h-8" />

@@ -67,7 +67,7 @@ export default function ForgotPasswordPage() {
               <div className="relative">
                 <Mail className="absolute left-3 top-3.5 w-4 h-4 text-ink-muted" />
                 <input
-                  type="email" required placeholder="Email" autoComplete="email"
+                  type="email" required aria-label="Email" placeholder="Email" autoComplete="email"
                   value={email} onChange={(e) => setEmail(e.target.value)}
                   className="w-full pl-10 pr-3 py-3 rounded-lg border border-cyan-pale text-sm focus:outline-none focus:ring-2 focus:ring-sky-primary"
                 />

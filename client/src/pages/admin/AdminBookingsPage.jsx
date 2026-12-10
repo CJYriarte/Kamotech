@@ -452,7 +452,7 @@ export default function AdminBookingsPage() {
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search reference no., customer or package"
+            aria-label="Search bookings" placeholder="Search reference no., customer or package"
             className={`${inputClass} pl-9`}
           />
         </div>
@@ -461,7 +461,7 @@ export default function AdminBookingsPage() {
           {FILTERS.map((f) => (
             <button
               key={f.key}
-              onClick={() => setFilter(f.key)}
+              aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}
               className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                 filter === f.key
                   ? 'bg-sky-primary border-sky-primary text-white'

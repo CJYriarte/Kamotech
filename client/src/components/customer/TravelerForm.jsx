@@ -66,12 +66,12 @@ export default function TravelerForm({ travelers, onChange, requirePassport = fa
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
 
             <div className="sm:col-span-2">
-              <label className="text-xs text-ink-muted block mb-1">
+              <label htmlFor={`traveler-${index}-name`} className="text-xs text-ink-muted block mb-1">
                 Full name (as on your ID or passport) *
               </label>
               <input
                 type="text"
-                value={t.full_name}
+                id={`traveler-${index}-name`} value={t.full_name}
                 onChange={(e) => update(index, 'full_name', e.target.value)}
                 placeholder="e.g. Juan Dela Cruz"
                 className={inputClass}
@@ -79,23 +79,23 @@ export default function TravelerForm({ travelers, onChange, requirePassport = fa
             </div>
 
             <div>
-              <label className="text-xs text-ink-muted block mb-1">Date of birth</label>
+              <label htmlFor={`traveler-${index}-birth`} className="text-xs text-ink-muted block mb-1">Date of birth</label>
               <input
                 type="date"
                 max={localToday()}
-                value={t.birth_date}
+                id={`traveler-${index}-birth`} value={t.birth_date}
                 onChange={(e) => update(index, 'birth_date', e.target.value)}
                 className={inputClass}
               />
             </div>
 
             <div>
-              <label className="text-xs text-ink-muted block mb-1">
+              <label htmlFor={`traveler-${index}-passport`} className="text-xs text-ink-muted block mb-1">
                 {requirePassport ? 'Passport number *' : 'Passport number (optional)'}
               </label>
               <input
                 type="text"
-                value={t.passport_number}
+                id={`traveler-${index}-passport`} value={t.passport_number}
                 onChange={(e) => update(index, 'passport_number', e.target.value)}
                 placeholder="For international trips"
                 className={inputClass}

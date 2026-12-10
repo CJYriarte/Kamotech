@@ -1,10 +1,10 @@
 import React, { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { Sparkles, Send, MapPin } from 'lucide-react';
+import { Send } from 'lucide-react';
 import { apiRequest } from '../../services/apiClient';
 import { supabase } from '../../services/supabaseClient';
 import PackageCard from '../../components/customer/PackageCard';
-import bgTripMatcher from '../../assets/branding/bg-trip-matcher.png';
+import bgTripMatcher from '../../assets/branding/bg-packages.png';
 
 
 const EXAMPLE_PROMPTS = [
@@ -73,38 +73,33 @@ export default function TripMatcherPage() {
   const openPackage = (pkg) => navigate(`/packages/${pkg.id}`);
 
   return (
-    <div className="min-h-screen bg-cover bg-center relative" style={{ backgroundImage: `url(${bgTripMatcher})` }}>
-      <div className="absolute inset-0 bg-gradient-to-b from-white/70 via-white/85 to-cloud-50" />
+    <div className="matcher-page min-h-screen bg-cover bg-center relative" style={{ backgroundImage: `url(${bgTripMatcher})` }}>
+      <div className="absolute inset-0 bg-gradient-to-r from-white/95 via-white/80 to-white/20" />
 
       <div className="relative z-10">
 
-        <section className="max-w-3xl mx-auto px-4 pt-20 pb-16 text-center">
+        <section className="max-w-3xl mx-auto px-4 pt-10 md:pt-20 pb-10 text-center">
 
-          <div className="inline-flex items-center gap-2 text-amber-600 text-xs font-bold uppercase tracking-wider mb-4">
-            <Sparkles className="w-4 h-4" />
-            AI-Powered
-          </div>
-
-          <h1 className="text-4xl md:text-5xl font-black text-navy-main mb-4">
-            Find My Perfect Trip
+          <h1 className="editorial-title mb-4">
+            Find my trip
           </h1>
 
-          <p className="text-ink-secondary max-w-xl mx-auto mb-10">
-            Describe your dream trip and let our AI help you find the perfect match from our packages.
+          <p className="text-ink-secondary max-w-xl mx-auto mb-6">
+            Tell SkyBot where you want to go, when you can travel and how much you want to spend.
           </p>
 
           <form onSubmit={handleSubmit} className="relative max-w-2xl mx-auto mb-6">
             <input
               type="text"
-              value={prompt}
+              aria-label="Describe your trip" value={prompt}
               onChange={(e) => setPrompt(e.target.value)}
-              placeholder="Describe your dream trip..."
+              placeholder="Where would you like to go?"
               disabled={loading}
               className="w-full pl-6 pr-14 py-4 rounded-full bg-white border border-cyan-pale text-navy-main placeholder-ink-muted focus:outline-none focus:ring-2 focus:ring-sky-primary shadow-soft text-sm disabled:opacity-60"
             />
 
             <button
-              type="submit"
+              aria-label="Find matching packages" type="submit"
               disabled={loading}
               className="absolute right-2 top-1/2 -translate-y-1/2 p-2.5 rounded-full bg-sky-primary hover:bg-sky-deep text-white transition-colors disabled:opacity-60"
             >
@@ -130,11 +125,11 @@ export default function TripMatcherPage() {
         <section className="max-w-6xl mx-auto px-4 pb-20">
 
           {loading && (
-            <p className="text-center text-ink-secondary text-sm">✨ SkyBot is thinking…</p>
+            <p className="text-center text-ink-secondary text-sm">Finding packages…</p>
           )}
 
           {error && (
-            <p className="text-center text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-4 py-3 max-w-md mx-auto text-sm">
+            <p role="alert" className="text-center text-rose-600 bg-rose-50 border border-rose-200 rounded-lg px-4 py-3 max-w-md mx-auto text-sm">
               {error}
             </p>
           )}

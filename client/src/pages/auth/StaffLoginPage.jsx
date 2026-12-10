@@ -6,7 +6,6 @@ import { supabase } from '../../services/supabaseClient';
 import Button from '../../components/common/Button';
 import PasswordInput from '../../components/common/PasswordInput';
 import logo from '../../assets/branding/logo.png';
-import bgStaffPortal from '../../assets/branding/bg-staff-portal.png';
 
 
 
@@ -69,44 +68,39 @@ export default function StaffLoginPage() {
 
 
   return (
-    <div
-      className="min-h-screen w-full flex items-center justify-center relative overflow-hidden px-6 bg-cover bg-center"
-      style={{ backgroundImage: `url(${bgStaffPortal})` }}
-    >
-      <div className="absolute inset-0 bg-navy-main/70" />
-
-      <div className="relative z-10 w-full max-w-sm bg-navy-main/90 border border-navy-deep rounded-2xl p-8 shadow-softLg backdrop-blur-sm">
+    <div className="staff-login min-h-screen w-full flex items-center justify-center py-6 px-4">
+      <div className="auth-panel w-full">
 
         <div className="flex flex-col items-center text-center mb-8">
-          <img src={logo} alt="SkySurfers" className="h-16 w-auto mb-3" />
-          <h1 className="text-white font-bold text-xl">SkySurfers Portal</h1>
-          <p className="text-cyan-light text-sm mt-1">Sign in to manage the system</p>
+          <img src={logo} alt="SkySurfers Travel and Tours" className="h-20 w-auto mb-4 bg-white rounded-full" />
+          <h1 className="text-navy-main font-bold text-2xl">SkySurfers Portal</h1>
+          <p className="text-ink-secondary text-sm mt-1">Sign in to manage the system</p>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">
 
           {infoMessage && (
-            <p className="text-xs text-emerald-200 bg-emerald-950/50 border border-emerald-900 rounded-lg px-3 py-2">
+            <p className="text-xs text-emerald-800 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">
               {infoMessage}
             </p>
           )}
 
           <div className="relative">
-            <Mail className="absolute left-3 top-3.5 w-4 h-4 text-cyan-light" />
+            <Mail className="absolute left-3 top-3.5 w-4 h-4 text-ink-secondary" />
             <input
-              type="email" name="email" required placeholder="Username / Email" autoComplete="username"
+              type="email" name="email" required aria-label="Username / Email" placeholder="Username / Email" autoComplete="username"
               value={form.email} onChange={handleChange}
-              className="w-full pl-10 pr-3 py-3 rounded-lg bg-navy-deep border border-navy-deep text-white text-sm placeholder-cyan-light/60 focus:outline-none focus:ring-2 focus:ring-sky-primary"
+              className="w-full pl-10 pr-3 py-3 rounded-lg bg-white border border-cyan-pale text-ink-primary text-sm placeholder-ink-muted focus:outline-none focus:ring-2 focus:ring-sky-primary"
             />
           </div>
 
           <PasswordInput
-            tone="dark" name="password" required placeholder="Password" autoComplete="current-password"
+            tone="light" name="password" required placeholder="Password" autoComplete="current-password"
             value={form.password} onChange={handleChange}
           />
 
           {error && (
-            <p className="text-xs text-rose-300 bg-rose-950/50 border border-rose-900 rounded-lg px-3 py-2">
+            <p className="text-xs text-rose-800 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">
               {error}
             </p>
           )}
@@ -117,18 +111,18 @@ export default function StaffLoginPage() {
 
         </form>
 
-        <p className="text-center text-[11px] text-cyan-light/80 mt-4">
+        <p className="text-center text-[11px] text-ink-secondary mt-4">
           Customer information is protected by the Data Privacy Act. Use it only for your work,
           and do not share it. See the{' '}
-          <Link to="/privacy" target="_blank" className="text-white hover:underline">
+          <Link to="/privacy" target="_blank" className="text-sky-primary hover:underline">
             Privacy Policy
           </Link>
           .
         </p>
 
-        <p className="text-center text-xs text-cyan-light mt-6">
+        <p className="text-center text-xs text-ink-secondary mt-6">
           Not staff?{' '}
-          <Link to="/login" className="text-white font-medium hover:underline">
+          <Link to="/login" className="text-sky-primary font-medium hover:underline">
             Go to customer login
           </Link>
         </p>

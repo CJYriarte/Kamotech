@@ -4,12 +4,12 @@ import { AuthProvider } from './context/AuthContext';
 import { CurrencyProvider } from './context/CurrencyContext';
 import Navbar from './components/common/Navbar';
 import ProtectedRoute from './components/common/ProtectedRoute';
-import SkyBotLauncher from './components/common/SkyBotLauncher';
 import SiteFooter from './components/common/SiteFooter';
 import PrivacyConsentGate from './components/common/PrivacyConsentGate';
 import ExplorePage from './pages/customer/ExplorePage';
 import PackageLandingPage from './pages/customer/PackageLandingPage';
 import PayInstallmentPage from './pages/customer/PayInstallmentPage';
+import DemoWalletPage from './pages/customer/DemoWalletPage';
 import CheckoutPage from './pages/customer/CheckoutPage';
 import EditBookingPage from './pages/customer/EditBookingPage';
 import CustomerDashboard from './pages/customer/CustomerDashboard';
@@ -51,12 +51,12 @@ function CustomerLayout() {
 
   return (
     <div className={`min-h-screen flex flex-col ${fullWidth ? 'bg-white' : 'bg-gray-50'}`}>
+      <a href="#customer-content" className="skip-link">Skip to content</a>
       <Navbar />
-      <main className={`flex-1 ${fullWidth ? '' : 'container mx-auto px-4 py-6'}`}>
+      <main id="customer-content" className={`flex-1 ${fullWidth ? '' : 'customer-shell mx-auto w-full px-4 py-6'}`}>
         <Outlet />
       </main>
       <SiteFooter />
-      <SkyBotLauncher />
       <PrivacyConsentGate />
     </div>
   );
@@ -66,9 +66,10 @@ function CustomerLayout() {
 
 function AdminLayout() {
   return (
-    <div className="flex min-h-screen bg-slate-100">
+    <div className="staff-layout min-h-screen">
+      <a href="#staff-content" className="skip-link">Skip to content</a>
       <AdminSidebar />
-      <main className="flex-1 overflow-y-auto">
+      <main id="staff-content" className="staff-main min-w-0">
         <Outlet />
       </main>
     </div>
@@ -89,6 +90,7 @@ export default function App() {
           <Route path="/forgot-password" element={<ForgotPasswordPage />} />
           <Route path="/reset-password" element={<ResetPasswordPage />} />
           <Route path="/change-password" element={<ChangePasswordPage />} />
+          <Route path="/demo-wallet" element={<DemoWalletPage />} />
           <Route path="/privacy" element={<PrivacyPolicyPage />} />
 
           <Route element={<CustomerLayout />}>

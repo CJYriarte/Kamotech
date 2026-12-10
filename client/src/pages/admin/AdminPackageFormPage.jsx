@@ -85,10 +85,10 @@ const fileToBase64 = (file) =>
 
 
 
-function Field({ label, hint, required, children }) {
+function Field({ label, hint, required, children, htmlFor }) {
   return (
     <div>
-      <label className="text-xs font-semibold text-ink-secondary block mb-1">
+      <label htmlFor={htmlFor} className="text-xs font-semibold text-ink-secondary block mb-1">
         {label}{required && <span className="text-rose-500"> *</span>}
       </label>
       {children}
@@ -583,7 +583,7 @@ export default function AdminPackageFormPage() {
           <button
             key={t.key}
             type="button"
-            onClick={() => setTab(t.key)}
+            aria-pressed={tab === t.key} onClick={() => setTab(t.key)}
             className={`whitespace-nowrap px-4 py-3 text-sm font-semibold border-b-2 -mb-px transition-colors ${
               tab === t.key
                 ? 'border-sky-primary text-sky-primary'
@@ -603,18 +603,18 @@ export default function AdminPackageFormPage() {
 
         {tab === 'basics' && (
           <>
-            <Field label="Package name" required>
-              <input name="title" value={form.title} onChange={handleChange} placeholder="e.g. 5D4N Boracay Island Escape" className={inputClass} />
+            <Field htmlFor="title" label="Package name" required>
+              <input id="title" name="title" value={form.title} onChange={handleChange} placeholder="e.g. 5D4N Boracay Island Escape" className={inputClass} />
             </Field>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Destination" required>
-                <input name="destination" value={form.destination} onChange={handleChange} placeholder="e.g. Boracay" className={inputClass} />
+              <Field htmlFor="destination" label="Destination" required>
+                <input id="destination" name="destination" value={form.destination} onChange={handleChange} placeholder="e.g. Boracay" className={inputClass} />
               </Field>
 
-              <Field label="Category" required>
+              <Field htmlFor="category" label="Category" required>
                 <select
-                  name="category"
+                  id="category" name="category"
                   value={form.category}
                   onChange={(e) => {
                     handleChange(e);
@@ -633,37 +633,37 @@ export default function AdminPackageFormPage() {
 
             {/* Saan pupunta ang trip? Ito ang nagpapasya kung passport o government ID ang hihingin sa customer.
                 Puwedeng "labas ng bansa" kahit ang category ay cruise o educational. */}
-            <Field label="Trip location (decides the ID we ask from travelers)" required>
-              <select name="travel_scope" value={form.travel_scope} onChange={handleChange} className={inputClass}>
+            <Field htmlFor="travel_scope" label="Trip location (decides the ID we ask from travelers)" required>
+              <select id="travel_scope" name="travel_scope" value={form.travel_scope} onChange={handleChange} className={inputClass}>
                 <option value="local">Inside the Philippines (travelers show a valid government ID)</option>
                 <option value="international">Outside the Philippines (travelers show a passport)</option>
               </select>
             </Field>
 
             {/* CHANGED: optional package type. If it is left as None, the package stays a normal package. */}
-            <Field label="Package type" hint="Optional. Leave it as None for a normal package. Customers can filter packages by this type.">
-              <select name="package_type" value={form.package_type} onChange={handleChange} className={inputClass}>
+            <Field htmlFor="package_type" label="Package type" hint="Optional. Leave it as None for a normal package. Customers can filter packages by this type.">
+              <select id="package_type" name="package_type" value={form.package_type} onChange={handleChange} className={inputClass}>
                 {PACKAGE_TYPES.map((t) => <option key={t.key} value={t.key}>{t.label}</option>)}
               </select>
             </Field>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Price per person (₱)" required hint="The main price of the package. Each departure date can have its own price in the Dates tab.">
-                <input name="price_per_pax" type="number" min="0" step="0.01" value={form.price_per_pax} onChange={handleChange} className={inputClass} />
+              <Field htmlFor="price_per_pax" label="Price per person (₱)" required hint="The main price of the package. Each departure date can have its own price in the Dates tab.">
+                <input id="price_per_pax" name="price_per_pax" type="number" min="0" step="0.01" value={form.price_per_pax} onChange={handleChange} className={inputClass} />
               </Field>
 
-              <Field label="Duration (days)" required>
-                <input name="duration_days" type="number" min="1" value={form.duration_days} onChange={handleChange} className={inputClass} />
+              <Field htmlFor="duration_days" label="Duration (days)" required>
+                <input id="duration_days" name="duration_days" type="number" min="1" value={form.duration_days} onChange={handleChange} className={inputClass} />
               </Field>
             </div>
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Field label="Best travel months">
-                <input name="best_travel_months" value={form.best_travel_months} onChange={handleChange} placeholder="e.g. December - February" className={inputClass} />
+              <Field htmlFor="best_travel_months" label="Best travel months">
+                <input id="best_travel_months" name="best_travel_months" value={form.best_travel_months} onChange={handleChange} placeholder="e.g. December - February" className={inputClass} />
               </Field>
 
-              <Field label="Package expires on" hint="Optional. Customers no longer see it after this date.">
-                <input name="expires_at" type="date" value={form.expires_at} onChange={handleChange} className={inputClass} />
+              <Field htmlFor="expires_at" label="Package expires on" hint="Optional. Customers no longer see it after this date.">
+                <input id="expires_at" name="expires_at" type="date" value={form.expires_at} onChange={handleChange} className={inputClass} />
               </Field>
             </div>
           </>
@@ -673,7 +673,7 @@ export default function AdminPackageFormPage() {
 
         {tab === 'story' && (
           <>
-            <Field label="Description">
+            <Field htmlFor="description" label="Description">
               <div className="flex justify-end mb-1">
                 <button
                   type="button"
@@ -686,11 +686,11 @@ export default function AdminPackageFormPage() {
                 </button>
               </div>
 
-              <textarea name="description" value={form.description} onChange={handleChange} rows={7} placeholder="A rough draft is fine. Use AI Polish to clean it up." className={inputClass} />
+              <textarea id="description" name="description" value={form.description} onChange={handleChange} rows={7} placeholder="A rough draft is fine. Use AI Polish to clean it up." className={inputClass} />
             </Field>
 
-            <Field label="Itinerary" hint="One line per day, for example: Day 1: Arrival and hotel check-in">
-              <textarea name="itinerary" value={form.itinerary} onChange={handleChange} rows={9} className={inputClass} />
+            <Field htmlFor="itinerary" label="Itinerary" hint="One line per day, for example: Day 1: Arrival and hotel check-in">
+              <textarea id="itinerary" name="itinerary" value={form.itinerary} onChange={handleChange} rows={9} className={inputClass} />
             </Field>
           </>
         )}
@@ -699,12 +699,12 @@ export default function AdminPackageFormPage() {
 
         {tab === 'inclusions' && (
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <Field label="What's included" hint="One item per line">
-              <textarea name="inclusions" value={form.inclusions} onChange={handleChange} rows={10} className={inputClass} />
+            <Field htmlFor="inclusions" label="What's included" hint="One item per line">
+              <textarea id="inclusions" name="inclusions" value={form.inclusions} onChange={handleChange} rows={10} className={inputClass} />
             </Field>
 
-            <Field label="What's not included" hint="One item per line">
-              <textarea name="exclusions" value={form.exclusions} onChange={handleChange} rows={10} className={inputClass} />
+            <Field htmlFor="exclusions" label="What's not included" hint="One item per line">
+              <textarea id="exclusions" name="exclusions" value={form.exclusions} onChange={handleChange} rows={10} className={inputClass} />
             </Field>
           </div>
         )}
@@ -777,16 +777,17 @@ export default function AdminPackageFormPage() {
                   <div key={d.id || d.tempId} className="grid grid-cols-2 sm:grid-cols-[1fr_1fr_1fr_auto_auto] gap-3 items-end">
 
                     <Field label={i === 0 ? 'Departure date' : ''}>
-                      <input type="date" value={d.departure_date} onChange={(e) => updateDeparture(i, { departure_date: e.target.value })} className={inputClass} />
+                      <input aria-label={`Departure date ${i + 1}`} type="date" value={d.departure_date} onChange={(e) => updateDeparture(i, { departure_date: e.target.value })} className={inputClass} />
                     </Field>
 
                     <Field label={i === 0 ? 'Total slots' : ''}>
-                      <input type="number" min="0" value={d.total_slots} onChange={(e) => updateDeparture(i, { total_slots: e.target.value })} className={inputClass} />
+                      <input aria-label={`Total slots ${i + 1}`} type="number" min="0" value={d.total_slots} onChange={(e) => updateDeparture(i, { total_slots: e.target.value })} className={inputClass} />
                     </Field>
 
                     {/* CHANGED: the price of this date */}
                     <Field label={i === 0 ? 'Price per person (₱)' : ''}>
                       <input
+                        aria-label={`Price per person for departure ${i + 1}`}
                         type="number"
                         min="0"
                         step="0.01"
@@ -813,12 +814,12 @@ export default function AdminPackageFormPage() {
               <p className="text-xs font-semibold text-ink-secondary mb-2">Package-level slots (used only when there are no dates)</p>
 
               <div className="grid grid-cols-2 gap-4">
-                <Field label="Total slots">
-                  <input name="total_slots" type="number" min="0" value={form.total_slots} onChange={handleChange} className={inputClass} />
+                <Field htmlFor="total_slots" label="Total slots">
+                  <input id="total_slots" name="total_slots" type="number" min="0" value={form.total_slots} onChange={handleChange} className={inputClass} />
                 </Field>
 
-                <Field label="Slots remaining">
-                  <input name="slots_remaining" type="number" min="0" value={form.slots_remaining} onChange={handleChange} className={inputClass} />
+                <Field htmlFor="slots_remaining" label="Slots remaining">
+                  <input id="slots_remaining" name="slots_remaining" type="number" min="0" value={form.slots_remaining} onChange={handleChange} className={inputClass} />
                 </Field>
               </div>
             </div>
@@ -872,7 +873,7 @@ export default function AdminPackageFormPage() {
 
 
       {/* Sticky action bar: always visible, so nobody scrolls to find Save */}
-      <div className="sticky bottom-0 -mx-4 px-4 py-3 bg-white/95 backdrop-blur border-t border-cloud-200 flex flex-wrap items-center justify-between gap-3 z-20">
+      <div className="package-form-actions sticky bottom-0 -mx-4 px-4 py-3 bg-white/95 backdrop-blur border-t border-cloud-200 flex flex-wrap items-center justify-between gap-3 z-20">
 
         <div className="min-w-0 flex-1">
           {error ? (

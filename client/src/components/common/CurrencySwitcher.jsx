@@ -27,14 +27,14 @@ export default function CurrencySwitcher() {
         type="button"
         onClick={() => setOpen((v) => !v)}
         className="flex items-center gap-1.5 px-2 py-1.5 rounded-full text-xs font-semibold text-ink-primary hover:bg-cloud-100 transition-colors"
-        aria-label="Change currency"
+        aria-expanded={open} aria-label="Change currency"
       >
         <Globe className="w-4 h-4 text-ink-muted" />
         {currency}
       </button>
 
       {open && (
-        <div className="absolute right-0 mt-2 w-60 bg-white border border-cloud-200 rounded-xl shadow-softLg p-2 z-50">
+        <div className="header-popover absolute right-0 mt-2 w-60 bg-white border border-cloud-200 rounded-xl shadow-softLg p-2 z-50">
 
           <p className="px-2 pt-1 pb-2 text-[11px] uppercase tracking-wider text-ink-muted font-semibold">Currency</p>
 

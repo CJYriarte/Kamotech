@@ -328,19 +328,19 @@ export default function CustomerDashboard() {
 
 
   return (
-    <div className="max-w-5xl mx-auto px-4 py-8">
+    <div className="dashboard-page max-w-6xl mx-auto py-4">
 
       {/* ---------- Welcome banner ---------- */}
       <div
         className="relative rounded-2xl overflow-hidden mb-6 bg-cover bg-center"
         style={{ backgroundImage: `url(${bgPackages})` }}
       >
-        <div className="absolute inset-0 bg-gradient-to-r from-navy-main/75 via-navy-main/40 to-transparent" />
+        <div className="absolute inset-0 dashboard-overlay" />
 
         <div className="relative z-10 px-6 sm:px-8 py-8 flex items-center justify-between flex-wrap gap-4">
 
           <div>
-            <h1 className="text-xl sm:text-2xl font-bold text-white">Hi, {profile?.full_name || 'Traveler'} 👋</h1>
+            <h1 className="text-xl sm:text-2xl font-bold text-white">Hi, {profile?.full_name || 'Traveler'}</h1>
             <p className="text-white/90 text-sm mt-1">Manage your trips, payments and questions here.</p>
           </div>
 
@@ -408,7 +408,7 @@ export default function CustomerDashboard() {
           return (
             <button
               key={t.key}
-              onClick={() => setTab(t.key)}
+              aria-pressed={tab === t.key} onClick={() => setTab(t.key)}
               className={`whitespace-nowrap px-4 py-3 text-sm font-semibold border-b-2 -mb-px transition-colors ${
                 tab === t.key ? 'border-sky-primary text-sky-primary' : 'border-transparent text-ink-secondary hover:text-ink-primary'
               }`}
@@ -428,7 +428,7 @@ export default function CustomerDashboard() {
             {BOOKING_FILTERS.map((f) => (
               <button
                 key={f.key}
-                onClick={() => setFilter(f.key)}
+                aria-pressed={filter === f.key} onClick={() => setFilter(f.key)}
                 className={`px-3.5 py-1.5 rounded-full text-xs font-semibold border transition-colors ${
                   filter === f.key
                     ? 'bg-sky-primary border-sky-primary text-white'

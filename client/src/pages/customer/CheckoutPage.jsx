@@ -49,7 +49,7 @@ function Section({ id, number, title, done, error, children }) {
 
       {children}
 
-      {error && <p className="mt-4 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{error}</p>}
+      {error && <p role="alert" className="mt-4 text-xs text-rose-700 bg-rose-50 border border-rose-200 rounded-lg px-3 py-2">{error}</p>}
 
     </section>
   );
@@ -362,7 +362,7 @@ export default function CheckoutPage() {
 
 
   return (
-    <div className="max-w-6xl mx-auto pb-28 lg:pb-8">
+    <div className="checkout-page max-w-6xl mx-auto pb-28 lg:pb-8">
 
       <AskQuestionModal open={showAsk} onClose={() => setShowAsk(false)} />
 
@@ -402,7 +402,7 @@ export default function CheckoutPage() {
                         <button
                           key={d.id}
                           type="button"
-                          disabled={full}
+                          aria-pressed={active} disabled={full}
                           onClick={() => changeDeparture(d.id)}
                           className={`text-left px-4 py-3 rounded-xl border text-sm transition-colors ${
                             full
@@ -422,7 +422,7 @@ export default function CheckoutPage() {
                   </div>
                 ) : (
                   <input
-                    type="date"
+                    aria-label="Travel date" type="date"
                     min={localToday()}
                     value={travelDate}
                     onChange={(e) => { setTravelDate(e.target.value); setErrors((er) => ({ ...er, trip: '' })); }}
@@ -435,13 +435,13 @@ export default function CheckoutPage() {
                 <label className="text-xs font-semibold text-ink-secondary block mb-2">Number of travelers</label>
 
                 <div className="inline-flex items-center border border-cloud-200 rounded-lg overflow-hidden">
-                  <button type="button" onClick={() => changePax(pax - 1)} disabled={pax <= 1} className="px-3 py-2.5 text-ink-secondary hover:bg-cloud-100 disabled:opacity-40">
+                  <button type="button" onClick={() => changePax(pax - 1)} aria-label="Remove one traveler" disabled={pax <= 1} className="px-3 py-2.5 text-ink-secondary hover:bg-cloud-100 disabled:opacity-40">
                     <Minus className="w-4 h-4" />
                   </button>
 
                   <span className="px-6 text-sm font-bold text-navy-main">{pax}</span>
 
-                  <button type="button" onClick={() => changePax(pax + 1)} disabled={pax >= maxPax} className="px-3 py-2.5 text-ink-secondary hover:bg-cloud-100 disabled:opacity-40">
+                  <button type="button" onClick={() => changePax(pax + 1)} aria-label="Add one traveler" disabled={pax >= maxPax} className="px-3 py-2.5 text-ink-secondary hover:bg-cloud-100 disabled:opacity-40">
                     <Plus className="w-4 h-4" />
                   </button>
                 </div>
@@ -474,7 +474,7 @@ export default function CheckoutPage() {
                   key={n}
                   type="button"
                   disabled={daysLeft !== null && !canUseInstallments(daysLeft, n)}
-                  onClick={() => setInstallments(n)}
+                  aria-pressed={installments === n} onClick={() => setInstallments(n)}
                   className={`text-left px-4 py-3 rounded-xl border text-sm transition-colors ${
                     installments === n ? 'border-sky-primary bg-sky-primary/10' : 'border-cloud-200 bg-white hover:border-sky-primary'
                   } disabled:opacity-50 disabled:cursor-not-allowed`}
@@ -534,7 +534,7 @@ export default function CheckoutPage() {
             <textarea
               rows={4}
               maxLength={MAX_SPECIAL_REQUEST_LENGTH}
-              value={specialRequests}
+              aria-label="Special requests" value={specialRequests}
               onChange={(e) => { setSpecialRequests(e.target.value); setErrors((er) => ({ ...er, requests: '' })); }}
               placeholder="Dietary needs, mobility assistance, celebrations… (optional)"
               className={inputClass}
@@ -643,7 +643,7 @@ export default function CheckoutPage() {
 
 
       {/* Phone: the confirm button stays at the bottom of the screen */}
-      <div className="lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-cloud-200 px-4 py-3 flex items-center justify-between gap-3">
+      <div className="booking-actions lg:hidden fixed bottom-0 inset-x-0 z-30 bg-white border-t border-cloud-200 px-4 py-3 flex items-center justify-between gap-3">
         <div>
           <p className="text-[11px] text-ink-muted">Total</p>
           <p className="text-lg font-black text-ink-primary leading-none">{money(total)}</p>

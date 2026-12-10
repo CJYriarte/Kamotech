@@ -26,13 +26,13 @@ export default function PackageCard({ pkg, onSelect, onToggleFavorite, isFavorit
 
 
   return (
-    <div onClick={() => onSelect(pkg)} className={`group cursor-pointer ${soldOut ? 'opacity-60' : ''}`}>
+    <article className={`package-card group ${soldOut ? 'opacity-60' : ''}`}>
 
-      <div className="relative aspect-[4/3] rounded-xl overflow-hidden bg-cloud-100">
+      <div className="package-cover relative aspect-[4/3] overflow-hidden bg-cloud-100">
 
         {cover ? (
           <img
-            src={cover}
+            loading="lazy" src={cover}
             alt={pkg.title}
             className="absolute inset-0 w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
           />
@@ -45,8 +45,9 @@ export default function PackageCard({ pkg, onSelect, onToggleFavorite, isFavorit
 
         <button
           onClick={(e) => { e.stopPropagation(); onToggleFavorite(pkg.id); }}
-          className="absolute top-2 right-2 p-1.5 rounded-full bg-black/30 hover:bg-black/50 text-white transition-colors"
-          aria-label="Save to wishlist"
+          className="favorite-control"
+          aria-pressed={Boolean(isFavorite)}
+          aria-label={`${isFavorite ? 'Remove from' : 'Save to'} wishlist: ${pkg.title}`}
         >
           <Heart className={`w-4 h-4 ${isFavorite ? 'fill-brand-red text-brand-red' : ''}`} />
         </button>
@@ -67,14 +68,14 @@ export default function PackageCard({ pkg, onSelect, onToggleFavorite, isFavorit
 
 
 
-      <div className="pt-2.5">
+      <div className="package-copy">
 
         <p className="text-xs text-ink-muted capitalize truncate">
           {pkg.category} · {pkg.destination}
         </p>
 
         <h3 className="text-sm font-semibold text-ink-primary leading-snug line-clamp-2 mt-0.5 min-h-[2.5rem] group-hover:text-sky-primary transition-colors">
-          {pkg.title}
+          <button className="package-open" onClick={() => onSelect(pkg)}>{pkg.title}</button>
         </h3>
 
         <p className="text-xs text-ink-muted mt-1">
@@ -82,7 +83,7 @@ export default function PackageCard({ pkg, onSelect, onToggleFavorite, isFavorit
           {pkg.best_travel_months ? ` · ${pkg.best_travel_months}` : ''}
         </p>
 
-        <p className="mt-2">
+        <p className="package-price">
           <span className="text-xs text-ink-muted">From </span>
           <span className="text-base font-bold text-ink-primary">{money(pkg.price_per_pax)}</span>
           <span className="text-xs text-ink-muted"> / pax</span>
@@ -90,6 +91,6 @@ export default function PackageCard({ pkg, onSelect, onToggleFavorite, isFavorit
 
       </div>
 
-    </div>
+    </article>
   );
 }

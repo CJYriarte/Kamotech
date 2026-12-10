@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
-import { Wallet, CheckCircle, Copy } from 'lucide-react';
+import { CheckCircle, Copy } from 'lucide-react';
+import logo from '../../assets/branding/logo.png';
 import { DEMO_MODE } from '../../utils/paymentAccounts';
 
 
@@ -107,17 +108,17 @@ export default function DemoWalletPage() {
 
 
   return (
-    <div className="min-h-screen bg-slate-100 py-6 px-4">
-      <div className="max-w-sm mx-auto">
+    <div className="demo-wallet min-h-screen flex items-center justify-center px-4 py-8">
+      <div className="w-full max-w-sm mx-auto">
 
         <div className="text-sm text-amber-900 bg-amber-100 border border-amber-300 rounded-lg px-4 py-2 mb-4 text-center font-semibold">
           DEMO ONLY - no real money is sent
         </div>
 
-        <div className="bg-white rounded-2xl shadow-soft overflow-hidden">
+        <div className="bg-white rounded-2xl shadow-softLg overflow-hidden">
 
-          <div className="bg-indigo-700 text-white px-5 py-4 flex items-center gap-2">
-            <Wallet className="w-5 h-5" />
+          <div className="bg-navy-main text-white px-5 py-4 flex items-center gap-2">
+            <img src={logo} alt="SkySurfers Travel and Tours" className="h-12 w-12 rounded-full" />
             <span className="font-bold">SkySurfers Demo Wallet</span>
           </div>
 
@@ -129,11 +130,11 @@ export default function DemoWalletPage() {
             </div>
 
             <div>
-              <label className="text-xs text-ink-muted block mb-1">Amount to pay (PHP)</label>
+              <label htmlFor="demo-amount" className="text-xs text-ink-muted block mb-1">Amount to pay (PHP)</label>
 
               {!reference ? (
                 <input
-                  type="text"
+                  id="demo-amount" type="text"
                   inputMode="decimal"
                   maxLength={11}
                   value={amountText}
@@ -152,7 +153,7 @@ export default function DemoWalletPage() {
               <button
                 type="button"
                 onClick={handlePay}
-                className="w-full bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg py-3"
+                className="w-full bg-sky-primary hover:bg-sky-deep text-white font-semibold rounded-lg py-3"
               >
                 Pay (demo)
               </button>

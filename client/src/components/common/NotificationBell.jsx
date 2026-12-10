@@ -167,7 +167,7 @@ export default function NotificationBell() {
 
       {/* Ang bell button. Pindutin para buksan o isara ang listahan */}
       <button
-        onClick={() => setOpen((o) => !o)}
+        aria-label="Notifications" aria-expanded={open} onClick={() => setOpen((o) => !o)}
         className="relative p-1.5 text-ink-muted hover:text-sky-primary transition-colors"
       >
         <Bell className="w-5 h-5" />
@@ -184,7 +184,7 @@ export default function NotificationBell() {
 
       {/* Ang dropdown, lalabas lang kapag open = true */}
       {open && (
-        <div className="absolute right-0 mt-2 w-80 bg-white border border-cyan-pale rounded-xl shadow-softLg overflow-hidden z-50">
+        <div className="header-popover absolute right-0 mt-2 w-80 bg-white border border-cyan-pale rounded-xl shadow-softLg overflow-hidden z-50">
 
           {/* Header: pamagat at "Mark all read" */}
           <div className="flex items-center justify-between px-4 py-3 border-b border-cyan-pale">

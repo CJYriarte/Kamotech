@@ -12,8 +12,8 @@ export default {
           deep: '#042A54',
         },
         sky: {
-          primary: '#0088D1',
-          deep: '#0077C8',
+          primary: '#0868A9',
+          deep: '#07548B',
         },
         cyan: {
           light: '#5CCCF5',
@@ -21,13 +21,13 @@ export default {
         },
         cloud: {
           DEFAULT: '#FFFFFF',
-          50: '#F8FCFF',
-          100: '#EFF9FF',
-          200: '#E8F7FF',
+          50: '#F6F8FA',
+          100: '#EDF4F8',
+          200: '#D6E1E8',
         },
         brand: {
-          red: '#F7192D',
-          redDeep: '#E91525',
+          red: '#CE233F',
+          redDeep: '#B51D34',
         },
         gold: {
           DEFAULT: '#FFC400',
@@ -36,7 +36,7 @@ export default {
         ink: {
           primary: '#0B2E59',
           secondary: '#55708F',
-          muted: '#7C93AA',
+          muted: '#546C80',
         },
       },
       fontFamily: {

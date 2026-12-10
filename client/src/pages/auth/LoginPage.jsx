@@ -6,7 +6,6 @@ import Button from '../../components/common/Button';
 import PasswordInput from '../../components/common/PasswordInput';
 import { COUNTRY_CODES } from '../../utils/countryCodes';
 import logo from '../../assets/branding/logo.png';
-import bgLogin from '../../assets/branding/bg-login.png';
 import { checkPasswordRule, PASSWORD_HINT } from '../../utils/passwordRules';
 import { checkNameParts, cleanName } from '../../utils/nameRules';
 import { PRIVACY_POLICY_VERSION } from '../../utils/privacy';
@@ -153,29 +152,15 @@ export default function LoginPage() {
 
 
   return (
-    <div className="min-h-screen w-full flex bg-white">
+    <div className="login-page min-h-screen w-full flex bg-white">
 
-      {/* ---------- Left: photo panel ---------- */}
-      <div
-        className="hidden lg:flex lg:w-1/2 relative text-white flex-col p-12 bg-cover bg-center"
-        style={{ backgroundImage: `url(${bgLogin})` }}
-      >
-        <div className="absolute inset-0 bg-gradient-to-t from-navy-main/85 via-navy-main/30 to-transparent" />
-
-        {/* The logo is part of the photo, so keep this space clear for it */}
-        <div className="relative z-10 min-h-[32vh] flex-1" />
-
-        <div className="relative z-10">
-
-          <h1 className="text-3xl xl:text-4xl font-black leading-tight mb-3">
-            Explore More.<br />Fly High.
-          </h1>
-
-          <p className="text-white/90 max-w-sm text-sm mb-5">
-            Your journey, our passion. Handcrafted travel packages, real support,
-            and an AI assistant that's with you every step of the way.
-          </p>
-
+      <div className="login-landscape hidden lg:flex lg:w-1/2 flex-col p-12">
+        <div className="brand-lockup">
+          <img src={logo} alt="SkySurfers Travel and Tours" className="brand-logo" />
+          <span aria-hidden="true" className="brand-name">SkySurfers<small>Travel and Tours</small></span>
+        </div>
+        <h1 className="login-intro">Explore more,<br /><em>Fly High</em></h1>
+        <div className="mt-auto text-white">
           <ul className="grid grid-cols-2 gap-x-4 gap-y-2 max-w-md mb-6">
             {highlights.map((item) => (
               <li key={item} className="flex items-center gap-2 text-sm font-medium">
@@ -195,14 +180,14 @@ export default function LoginPage() {
 
 
       {/* ---------- Right: form ---------- */}
-      <div className="w-full lg:w-1/2 flex items-center justify-center p-6 sm:p-12">
-        <div className="w-full max-w-sm">
+      <div className="w-full lg:w-1/2 flex items-center justify-center p-4 lg:p-6">
+        <div className="auth-panel w-full">
 
-          <div className="lg:hidden flex items-center justify-center mb-8">
-            <img src={logo} alt="SkySurfers Travel and Tours" className="h-14 w-auto" />
+          <div className="flex lg:hidden items-center justify-center mb-3">
+            <img src={logo} alt="SkySurfers Travel and Tours" className="h-20 w-auto" />
           </div>
 
-          <h2 className="text-2xl font-bold text-navy-main mb-1">
+          <h2 className="editorial-title mb-2">
             {mode === 'login' ? 'Welcome back' : 'Create your account'}
           </h2>
 
@@ -243,7 +228,7 @@ export default function LoginPage() {
                 <div className="relative">
                   <User className="absolute left-3 top-3.5 w-4 h-4 text-ink-muted" />
                   <input
-                    name="firstName" required placeholder="First Name" autoComplete="given-name"
+                    name="firstName" required aria-label="First Name" placeholder="First Name" autoComplete="given-name"
                     maxLength={50}
                     value={form.firstName} onChange={handleChange}
                     className={inputClass}
@@ -253,7 +238,7 @@ export default function LoginPage() {
                 <div className="relative">
                   <User className="absolute left-3 top-3.5 w-4 h-4 text-ink-muted" />
                   <input
-                    name="middleName" placeholder="Middle Name (optional)" autoComplete="additional-name"
+                    name="middleName" aria-label="Middle Name (optional)" placeholder="Middle Name (optional)" autoComplete="additional-name"
                     maxLength={50}
                     value={form.middleName} onChange={handleChange}
                     className={inputClass}
@@ -263,7 +248,7 @@ export default function LoginPage() {
                 <div className="relative">
                   <User className="absolute left-3 top-3.5 w-4 h-4 text-ink-muted" />
                   <input
-                    name="lastName" required placeholder="Last Name" autoComplete="family-name"
+                    name="lastName" required aria-label="Last Name" placeholder="Last Name" autoComplete="family-name"
                     maxLength={50}
                     value={form.lastName} onChange={handleChange}
                     className={inputClass}
@@ -294,7 +279,7 @@ export default function LoginPage() {
                     <div className="relative flex-1 min-w-0">
                       <Phone className="absolute left-3 top-3.5 w-4 h-4 text-ink-muted" />
                       <input
-                        name="phone" required inputMode="tel" autoComplete="tel-national"
+                        aria-label="Mobile number" name="phone" required inputMode="tel" autoComplete="tel-national"
                         placeholder={form.countryCode === '+63' ? '917 123 4567' : 'Mobile number'}
                         value={form.phone} onChange={handleChange}
                         className={inputClass}
@@ -317,7 +302,7 @@ export default function LoginPage() {
             <div className="relative">
               <Mail className="absolute left-3 top-3.5 w-4 h-4 text-ink-muted" />
               <input
-                type="email" name="email" required placeholder="Email" autoComplete="email"
+                type="email" name="email" required aria-label="Email" placeholder="Email" autoComplete="email"
                 value={form.email} onChange={handleChange}
                 className={inputClass}
               />

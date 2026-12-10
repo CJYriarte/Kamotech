@@ -1,6 +1,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { Link } from 'react-router-dom';
-import { Bot, Send, MapPin, FileText, Shield, CreditCard, Compass, ArrowLeft } from 'lucide-react';
+import mascot from '../../assets/branding/skybot.png';
+import { Send, MapPin, FileText, Shield, CreditCard, Compass, ArrowLeft } from 'lucide-react';
 import { apiRequest } from '../../services/apiClient';
 
 
@@ -55,7 +56,7 @@ export default function SkyBotPage() {
   };
 
   return (
-    <div className="min-h-screen bg-cloud-50 flex">
+    <div className="chat-page bg-cloud-50 flex">
 
       <aside className="hidden md:flex w-64 bg-navy-main flex-col p-4">
 
@@ -63,19 +64,7 @@ export default function SkyBotPage() {
           <ArrowLeft className="w-4 h-4" /> Back to Explore
         </Link>
 
-        <div className="flex items-center gap-2 mb-1">
-          <div className="bg-sky-primary p-2 rounded-lg text-white">
-            <Bot className="w-5 h-5" />
-          </div>
-          <span className="font-bold text-white">SkyBot</span>
-        </div>
-
-        <div className="flex items-center gap-1.5 text-xs text-cyan-light mb-8 ml-1">
-          <span className="w-1.5 h-1.5 rounded-full bg-cyan-light" />
-          Online
-        </div>
-
-        <p className="text-xs font-semibold text-cyan-light/70 uppercase tracking-wider mb-3">Quick Topics</p>
+        <h2 className="text-lg font-semibold text-white mb-3">Quick topics</h2>
 
         <div className="space-y-1">
           {QUICK_TOPICS.map(({ label, icon: Icon }) => (
@@ -92,16 +81,21 @@ export default function SkyBotPage() {
 
       </aside>
 
-      <div className="flex-1 flex flex-col max-w-3xl mx-auto w-full">
+      <div className="chat-column flex-1 flex flex-col min-w-0">
+        <header className="chat-heading">
+          <img src={mascot} alt="" className="bot-avatar" />
+          <h1>SkyBot</h1>
+          <span>Travel assistant</span>
+        </header>
 
-        <div ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-8 space-y-4">
+        <div role="log" aria-label="SkyBot conversation" ref={scrollRef} className="flex-1 overflow-y-auto px-4 py-8 space-y-4">
           {messages.map((msg, idx) => (
             <div key={idx} className={`flex ${msg.from === 'user' ? 'justify-end' : 'justify-start'}`}>
               <div
-                className={`max-w-[75%] px-4 py-3 rounded-2xl text-sm ${
+                className={`conversation-message px-4 py-3 rounded-2xl ${
                   msg.from === 'user'
                     ? 'bg-sky-primary text-white rounded-br-sm'
-                    : 'bg-white border border-cyan-pale text-navy-main rounded-bl-sm shadow-soft'
+                    : 'bg-white border border-cloud-200 text-navy-main rounded-bl-sm'
                 }`}
               >
                 {msg.text}
@@ -110,7 +104,8 @@ export default function SkyBotPage() {
           ))}
 
           {typing && (
-            <div className="flex justify-start">
+            <div className="flex justify-start" role="status">
+              <span className="sr-only">SkyBot is typing</span>
               <div className="bg-white border border-cyan-pale px-4 py-3 rounded-2xl rounded-bl-sm flex gap-1 shadow-soft">
                 <span className="w-1.5 h-1.5 rounded-full bg-ink-muted animate-bounce [animation-delay:-0.3s]" />
                 <span className="w-1.5 h-1.5 rounded-full bg-ink-muted animate-bounce [animation-delay:-0.15s]" />
@@ -120,8 +115,8 @@ export default function SkyBotPage() {
           )}
 
           {messages.length === 1 && (
-            <div className="pt-4 space-y-2">
-              <p className="text-xs text-ink-muted text-center">Try asking:</p>
+            <div className="starter-questions space-y-2">
+              <p className="text-xs text-ink-muted text-center">Try asking</p>
               {STARTER_PROMPTS.map((p) => (
                 <button
                   key={p}
@@ -141,14 +136,14 @@ export default function SkyBotPage() {
         >
           <div className="relative">
             <input
-              value={input}
+              aria-label="Message to SkyBot" value={input}
               onChange={(e) => setInput(e.target.value)}
-              placeholder="Type a message…"
+              placeholder="Ask SkyBot about your trip…"
               disabled={typing}
               className="w-full pl-4 pr-12 py-3 rounded-full bg-cloud-50 border border-cyan-pale text-navy-main placeholder-ink-muted focus:outline-none focus:ring-2 focus:ring-sky-primary text-sm disabled:opacity-60"
             />
             <button
-              type="submit"
+              aria-label="Send message" type="submit"
               disabled={typing}
               className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2 rounded-full bg-sky-primary hover:bg-sky-deep text-white transition-colors disabled:opacity-60"
             >

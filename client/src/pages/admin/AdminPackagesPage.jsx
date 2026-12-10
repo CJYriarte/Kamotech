@@ -116,13 +116,13 @@ export default function AdminPackagesPage() {
   return (
     <div className="p-6 space-y-6">
 
-      <div className="flex items-center justify-between">
+      <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h1 className="text-2xl font-bold text-navy-main">Manage Packages</h1>
           <p className="text-ink-secondary text-sm">Create and update the travel packages customers can browse and book.</p>
         </div>
         {canManage && (
-          <Link to="/admin/packages/new" className="bg-sky-primary hover:bg-sky-deep text-white text-sm font-semibold px-4 py-2 rounded-lg shadow-soft transition-colors">
+          <Link to="/admin/packages/new" className="inline-flex items-center min-h-11 bg-sky-primary hover:bg-sky-deep text-white text-sm font-semibold px-4 py-2 rounded-lg transition-colors">
             + New Package
           </Link>
         )}
@@ -140,13 +140,13 @@ export default function AdminPackagesPage() {
         <p role="status" className="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2">{notice}</p>
       )}
 
-      <div className="bg-white rounded-xl border border-cyan-pale shadow-soft overflow-hidden">
+      <div role="region" aria-label="Package list" tabIndex={0} className="staff-table bg-white rounded-xl border border-cloud-200 overflow-x-auto">
         {loading ? (
           <p className="p-6 text-sm text-ink-secondary">Loading packages…</p>
         ) : packages.length === 0 ? (
           <p className="p-6 text-sm text-ink-secondary">No packages yet. {canManage ? 'Click "New Package" to add the first one.' : ''}</p>
         ) : (
-          <table className="w-full text-sm">
+          <table className="w-full min-w-[740px] text-sm">
             <thead className="bg-cloud-100 text-ink-secondary text-left">
               <tr>
                 <th className="px-4 py-3 font-medium">Title</th>
@@ -161,14 +161,14 @@ export default function AdminPackagesPage() {
             <tbody className="divide-y divide-cyan-pale">
               {packages.map((pkg) => (
                 <tr key={pkg.id}>
-                  <td className="px-4 py-3 font-medium text-navy-main">{pkg.title}</td>
-                  <td className="px-4 py-3 text-ink-secondary">{pkg.destination}</td>
-                  <td className="px-4 py-3 text-ink-secondary capitalize">{pkg.category}</td>
-                  <td className="px-4 py-3 text-ink-secondary">₱{Number(pkg.price_per_pax).toLocaleString()}</td>
-                  <td className="px-4 py-3 text-ink-secondary">
+                  <td data-label="Title" className="px-4 py-3 font-medium text-navy-main">{pkg.title}</td>
+                  <td data-label="Destination" className="px-4 py-3 text-ink-secondary">{pkg.destination}</td>
+                  <td data-label="Category" className="px-4 py-3 text-ink-secondary capitalize">{pkg.category}</td>
+                  <td data-label="Price / pax" className="px-4 py-3 text-ink-secondary">₱{Number(pkg.price_per_pax).toLocaleString()}</td>
+                  <td data-label="Slots" className="px-4 py-3 text-ink-secondary">
                     {pkg.slots_remaining ?? '—'}{pkg.total_slots ? ` / ${pkg.total_slots}` : ''}
                   </td>
-                  <td className="px-4 py-3">
+                  <td data-label="Status" className="px-4 py-3">
                     {pkg.status === 'draft' ? (
                       <span className="text-xs font-semibold px-2 py-1 rounded-full bg-cloud-200 text-ink-secondary">Unpublished (draft)</span>
                     ) : (
@@ -185,7 +185,7 @@ export default function AdminPackagesPage() {
                     )}
                   </td>
                   {canManage && (
-                    <td className="px-4 py-3 text-right space-x-3">
+                    <td data-label="Actions" className="px-4 py-3 text-right space-x-3">
                       <Link to={`/admin/packages/${pkg.id}/edit`} className="text-sky-primary font-medium hover:underline">Edit</Link>
                       <button onClick={() => openDelete(pkg)} className="text-rose-600 font-medium hover:underline">Delete</button>
                     </td>

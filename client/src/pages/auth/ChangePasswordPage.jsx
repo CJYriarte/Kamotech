@@ -125,7 +125,7 @@ export default function ChangePasswordPage() {
       <div className="relative z-10 w-full max-w-sm bg-navy-main/90 border border-navy-deep rounded-2xl p-8 shadow-softLg backdrop-blur-sm">
 
         <div className="flex flex-col items-center text-center mb-6">
-          <img src={logo} alt="SkySurfers" className="h-14 w-auto mb-3" />
+          <img src={logo} alt="SkySurfers Travel and Tours" className="h-14 w-auto mb-3" />
           <h1 className="text-white font-bold text-xl">Set your new password</h1>
           <p className="text-cyan-light text-sm mt-1">
             You are using a temporary password. Please choose your own. Only you will know it.

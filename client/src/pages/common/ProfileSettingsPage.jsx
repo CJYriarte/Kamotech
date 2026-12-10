@@ -219,7 +219,7 @@ export default function ProfileSettingsPage() {
 
 
   return (
-    <div className="max-w-2xl mx-auto px-4 py-10 space-y-8">
+    <div className="profile-page max-w-2xl mx-auto py-4 space-y-6">
 
       <div>
         <h1 className="text-2xl font-bold text-navy-main">Profile Settings</h1>
@@ -248,7 +248,7 @@ export default function ProfileSettingsPage() {
               required
               maxLength={50}
               autoComplete="given-name"
-              placeholder="First Name"
+              aria-label="First Name" placeholder="First Name"
               className={inputClass}
             />
           </div>
@@ -258,7 +258,7 @@ export default function ProfileSettingsPage() {
             onChange={(e) => setMiddleName(e.target.value)}
             maxLength={50}
             autoComplete="additional-name"
-            placeholder="Middle Name (optional)"
+            aria-label="Middle Name (optional)" placeholder="Middle Name (optional)"
             className={plainInputClass}
           />
 
@@ -268,7 +268,7 @@ export default function ProfileSettingsPage() {
             required
             maxLength={50}
             autoComplete="family-name"
-            placeholder="Last Name"
+            aria-label="Last Name" placeholder="Last Name"
             className={plainInputClass}
           />
 
@@ -279,7 +279,7 @@ export default function ProfileSettingsPage() {
               onChange={(e) => setContactNumber(e.target.value)}
               maxLength={30}
               inputMode="tel"
-              placeholder="Contact Number"
+              aria-label="Contact Number" placeholder="Contact Number"
               className={inputClass}
             />
           </div>
@@ -287,7 +287,7 @@ export default function ProfileSettingsPage() {
           <div className="relative">
             <Mail className="absolute left-3 top-3.5 w-4 h-4 text-ink-muted" />
             <input
-              value={user?.email || ''}
+              aria-label="Email" value={user?.email || ''}
               disabled
               className="w-full pl-10 pr-3 py-3 rounded-lg border border-cyan-pale bg-cloud-50 text-ink-muted text-sm cursor-not-allowed"
             />
@@ -296,7 +296,7 @@ export default function ProfileSettingsPage() {
           <div className="relative">
             <Shield className="absolute left-3 top-3.5 w-4 h-4 text-ink-muted" />
             <input
-              value={ROLE_LABELS[profile?.role] || profile?.role || ''}
+              aria-label="Account role" value={ROLE_LABELS[profile?.role] || profile?.role || ''}
               disabled
               className="w-full pl-10 pr-3 py-3 rounded-lg border border-cyan-pale bg-cloud-50 text-ink-muted text-sm cursor-not-allowed"
             />
